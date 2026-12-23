@@ -134,12 +134,12 @@ These are median east-west errors along the coast. Both runs use the same world 
 
 - `sim/pack.py` packs the world into `viewer/data/world.bin`, 2.6 MB. `viewer/game/` is a copy of the ship in JavaScript.
   `tests/test_game.py` sails the same orders in Python and JavaScript, without luck, and fails if they part.
-- `viewer/game/pilot.js` is the one part that Python does not have. The AI captains' ships kept the nearest land on one
+- `viewer/game/pilot.js` steers in a way that the Python ship does not. The AI captains' ships kept the nearest land on one
   side and could be caught between two shores. The player's ship follows the edge of the water that is wide enough to
   sail, so it passes narrow inlets and is not caught. That is an advantage, and the ending says so.
 - "Somewhere unknown" picks a start from the voyage's seed: off the long main coast, up to about 62 degrees north, with open
   water near and no harbour within 400 km. The seed also picks one of six skies in `viewer/game/planet.js`, which change
-  the look and nothing else. Starts from a harbour keep one look.
+  the look and nothing else, never the same one twice running. Starts from a harbour keep one look.
 - There is nothing to type. A gold arrow follows the shore and a white one crosses open water. Every order runs for up to
   six days, and a ship on open water always stops at new land. The AI captains could also choose fewer days, any heading,
   or to sail past land. White arrows show only where the next 104 km are clear.

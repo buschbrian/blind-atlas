@@ -95,10 +95,10 @@ export function surface(seen) {
         float thick = puff(w * 3.4 + stir * 2.2 + vec3(t, 0., -t), 5) + uAir.x;
         vec3 fog = mix(dusk, cloud, smoothstep(.30, .72, thick));
         fog = mix(night, fog, smoothstep(.20, .46, thick)) * light;
-        if (uAir.z > 0.) {  // lightning: a slow glow deep in one cloud at a time
-          vec3 cell = floor(q * 5.), mid = (cell + .3 + .4 * vec3(hash(cell), hash(cell + 3.1), hash(cell + 7.7))) / 5.;
-          float beat = fract(uClock * .055 + hash(cell + 1.3)), glow = smoothstep(0., .012, beat) * (1. - smoothstep(.012, .055, beat));
-          fog += vec3(.62, .58, 1.) * glow * exp(-dot(q - mid, q - mid) * 420.) * smoothstep(.25, .6, thick) * 1.3 * uAir.z;
+        if (uAir.z > 0.) {  // lightning: every few seconds a slow glow inside other clouds
+          float beat = uClock * .17, turn = floor(beat), glow = smoothstep(0., .05, beat - turn) * (1. - smoothstep(.05, .35, beat - turn));
+          float where = noise(q * 5. + 40. * vec3(hash(vec3(turn, 1.7, 4.1)), hash(vec3(2.3, turn, 9.4)), hash(vec3(6.1, 3.9, turn))));
+          fog += vec3(.62, .58, 1.) * glow * smoothstep(.80, 1., where) * smoothstep(.25, .6, thick) * 1.3 * uAir.z;
         }
 
         float wide = max(fwidth(lat), .001);

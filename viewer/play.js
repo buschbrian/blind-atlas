@@ -285,7 +285,8 @@ async function advise(result) {
   $('advice').replaceChildren();
   ghost = null;
   const home = result?.sightings.findLast((s) => /own harbour/.test(s.note ?? '')), off = home && home.ship_east - home.shift + ship.shift;
-  if (home && Math.abs(off) >= 0.3) {
+  if (home) {  // seeing home is surer than the moon, so the moon keeps quiet
+    if (Math.abs(off) < 0.3) return;
     card(`${unknown() ? 'You are back where you set out' : 'You saw your own harbour'}, which lies at 0°. You thought you were ${degrees(off)} of it.`, 'Set my guess right', (box) => {
       move(-off);
       box.replaceChildren(el('p', '', 'Done. From here on you draw from the right place.'));
@@ -512,7 +513,7 @@ for (const [port, [lat]] of Object.entries(world.ports)) {
 }
 const lost = el('button', 'unknown', UNKNOWN);
 lost.type = 'button';
-lost.append(el('span', '', 'A new shore under a new sky, every time'));
+lost.append(el('span', '', 'A random shore, under a different sky each time'));
 lost.addEventListener('click', () => { game.harbour = UNKNOWN; begin(); });
 $('harbours').append(lost);
 const before = stored();
