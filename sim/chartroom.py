@@ -2,7 +2,7 @@
 import numpy as np
 
 from .voyage import DAY_H, HOME, ROSE
-from .world import KM_PER_DEG, MOON_PATTERN_MIN, TABLE_START_MIN, wrap
+from .world import KM_PER_DEG, wrap
 
 DRIFT_KM_PER_DAY = 14.0
 SAME_PLACE_KM = 20.0
@@ -15,21 +15,6 @@ def _trend(text):
 
 def _high(text):
     return float(text.split()[1]) if text.startswith("about") else 0.0
-
-
-def minutes_late(clock_minutes):
-    """Ship's clock at a moon crossing, less the nearest entry in the harbour's moon table."""
-    half = MOON_PATTERN_MIN / 2
-    return (clock_minutes - TABLE_START_MIN + half) % MOON_PATTERN_MIN - half
-
-
-def true_date(moon):
-    """Clock minutes at a moon crossing, with the log's date checked against the days since sailing.
-
-    A log can be a day out once a ship is more than half way round the world from home.
-    """
-    expected = moon["hour"] * 60 + moon["ship_east"] * 4
-    return moon["minutes"] + 1440 * round((expected - moon["minutes"]) / 1440)
 
 
 def look_alikes(voyages, charted, limit=30):
@@ -57,10 +42,12 @@ def look_alikes(voyages, charted, limit=30):
     return [{"a": a, "b": b, "gap_east_deg": g} for _, a, b, g in sorted(found.values())[:limit]]
 
 
-def adjust(voyages, matches, moon_per_deg=None):
+def adjust(voyages, matches, moon=None):
     """Correction to the reckoned east of each voyage, in degrees, one value a day.
 
-    matches: (sighting id, sighting id, confidence). Returns {voyage key: array}.
+    matches: (sighting id, sighting id, confidence).
+    moon: the chart room's own moon table, as {"per_deg", "start", "period"} in minutes.
+    The captains' shifts are written in the logs, so the clerk takes them out first.
     """
     first, total = {}, 0
     for v in voyages:
@@ -83,32 +70,32 @@ def adjust(voyages, matches, moon_per_deg=None):
             base.append(([(o + d, -1.0), (o + d + 1, 1.0)], 0.0, sigma))
         for s in v["sightings"]:
             if s.get("note") == HOME:
-                base.append((weights(v, s), -s["ship_east"], 0.4))
+                base.append((weights(v, s), s["shift"] - s["ship_east"], 0.4))
     joined = []
     for a, b, confidence in matches:
         (va, sa), (vb, sb) = where[a], where[b]
         sigma = SAME_PLACE_KM / max(confidence, 0.1) / (KM_PER_DEG * np.cos(np.radians(sa["coast_lat"])))
         row = weights(va, sa) + [(k, -w) for k, w in weights(vb, sb)]
-        joined.append((row, sb["coast_east"] - sa["coast_east"], sigma))
+        joined.append((row, sb["coast_east"] - sb["shift"] - sa["coast_east"] + sa["shift"], sigma))
 
     x = np.zeros(total)
-    for _ in range(4 if moon_per_deg or joined else 1):
+    for _ in range(4 if moon or joined else 1):
         rows = list(base)
         for row, target, sigma in joined:
             now = sum(w * x[k] for k, w in row)
             rows.append((row, now + float(wrap(target - now)), sigma))
-        if moon_per_deg:
+        if moon:
             for v in voyages:
                 for s in v["sightings"]:
-                    moon = s["moon"]
-                    if moon is None:
+                    seen = s["moon"]
+                    if seen is None:
                         continue
-                    row = weights(v, moon)
-                    now = moon["ship_east"] + sum(w * x[k] for k, w in row)
-                    turn = abs(MOON_PATTERN_MIN / moon_per_deg)
-                    fix = minutes_late(true_date(moon)) / moon_per_deg
+                    row, reckoned = weights(v, seen), seen["ship_east"] - seen["shift"]
+                    now = reckoned + sum(w * x[k] for k, w in row)
+                    turn = abs(moon["period"] / moon["per_deg"])
+                    fix = (seen["minutes"] - moon["start"]) % moon["period"] / moon["per_deg"]
                     fix += turn * round((now - fix) / turn)
-                    rows.append((row, fix - moon["ship_east"], MOON_DEG))
+                    rows.append((row, fix - reckoned, MOON_DEG))
         a = np.zeros((len(rows), total))
         b = np.zeros(len(rows))
         for i, (row, target, sigma) in enumerate(rows):
@@ -124,5 +111,5 @@ def correction_at(corr, hour):
 
 
 def charted_east(voyages, corrections):
-    return {s["id"]: round(float(s["coast_east"] + correction_at(corrections[v["key"]], s["hour"])), 1)
+    return {s["id"]: round(float(s["coast_east"] - s["shift"] + correction_at(corrections[v["key"]], s["hour"])), 1)
             for v in voyages for s in v["sightings"]}

@@ -9,6 +9,7 @@ from scipy.spatial import cKDTree
 
 R_KM = 3389.5
 KM_PER_DEG = np.radians(1) * R_KM
+TOLD = 1.25  # every length told to an agent is stretched by this, so the size of the world does not give Mars away
 SEA_LEVEL = -3792.0  # mean height of the proposed Deuteronilus shoreline, Carr and Head (2003)
 PER_DEG = 8
 ROWS, COLS = 180 * PER_DEG, 360 * PER_DEG
@@ -19,9 +20,9 @@ MOON_GROUND_RATE = 360 / MOON_SIDEREAL_H - 360 / MARS_SIDEREAL_H  # degrees of l
 MINUTES_LATE_PER_DEG = (1 / MOON_GROUND_RATE + SOLAR_DAY_H / 360) * 24 / SOLAR_DAY_H * 60
 MOON_PATTERN_MIN = 360 / MOON_GROUND_RATE * 24 / SOLAR_DAY_H * 60
 MOON_MAX_LAT = 70.4
-TABLE_START_MIN = 372.0  # 06h12 on the day of sailing
+MOON_START_MIN = 372.0  # 06h12 on the day of sailing
 
-PORT_NEAR = {"Corrow": (31.0, 93.0), "Tamsin": (37.0, 171.0)}  # moved to the nearest open anchorage by World
+PORT_NEAR = {"Corrow": (31.0, 93.0), "Tamsin": (37.0, 171.0), "Ostrel": (67.5, 255.0), "Hask": (46.0, 14.0)}  # moved to the nearest open anchorage by World
 
 
 def unit(lat, lon):
@@ -142,12 +143,12 @@ class World:
 
     @staticmethod
     def moon_crossings(from_hour, to_hour, east):
-        """Hours, on the harbour's clock, when the moon passes over a ship `east` degrees from the harbour.
+        """The hour since sailing when the moon stands highest over a ship `east` degrees from the harbour, or None.
 
-        Ships sail on a day when the moon passes over the harbour at TABLE_START_MIN.
+        Every ship sails at the same point in the moon's round: over the harbour at MOON_START_MIN.
         """
         period = MOON_PATTERN_MIN / 60
-        first = TABLE_START_MIN / 60 + east / 360 * period
+        first = MOON_START_MIN / 60 + east / 360 * period
         k = np.ceil((from_hour - first) / period)
         t = first + k * period
         return t if t < to_hour else None

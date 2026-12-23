@@ -16,7 +16,7 @@ from . import crew
 from .chartroom import adjust, charted_east, correction_at, look_alikes
 from .fetch import PATH
 from .voyage import DAY_H, MAX_DAYS, Voyage
-from .world import KM_PER_DEG, World, km_between, wrap
+from .world import KM_PER_DEG, TOLD, World, km_between, wrap
 
 ROOT = Path(__file__).parent.parent
 SEED = 4
@@ -29,17 +29,22 @@ SHIPS = {
     "Brine": ("Merrow", "Corrow", "You are bold. Open water does not frighten you, and you will act on a good guess."),
     "Cinder": ("Tull", "Tamsin", "You are proud of your reckoning and slow to admit it could be wrong."),
     "Drift": ("Ivane", "Tamsin", "You trust nothing seen only once. You like to return to a place from another side."),
+    "Ember": ("Quill", "Ostrel", "You are curious. When you see what might be an island, you go round it to find out."),
+    "Flint": ("Dace", "Ostrel", "You are in a hurry and want to be the first across."),
+    "Gull": ("Wick", "Hask", "You are superstitious about the log and write down anything that seems odd."),
+    "Heron": ("Lorn", "Hask", "You do not trust your own chart room. When you pass a place on its chart, you check it."),
 }
 ROOMS = {
     "Corrow": "You are careful. You would rather leave a blank than print a mistake.",
-    "Tamsin": "You are ambitious. You want the whole sea on paper before the rival has it, and you will take a chance.",
+    "Tamsin": "You are ambitious. You want the whole sea on paper before the rivals have it, and you will take a chance.",
+    "Ostrel": "You are a skeptic. You suspect that rivals exaggerate, and your own captains too.",
+    "Hask": "You trade in charts. You copy whatever looks good on a rival's chart, and you say so.",
 }
-FIRST_ORDERS = {
-    "Alder": "Follow the coast with the shore on your port side and bring back its shape.",
-    "Brine": "Find out how wide this sea is and what lies across it.",
-    "Cinder": "Follow the coast with the shore on your port side and bring back its shape.",
-    "Drift": "Follow the coast the other way from the Cinder, with the shore on your starboard side.",
-}
+PORT_SIDE = "Follow the coast with the shore on your port side and bring back its shape."
+OTHER_WAY = "Follow the coast the other way from the {}, with the shore on your starboard side."
+ACROSS = "Find out how wide this sea is and what lies across it."
+FIRST_ORDERS = {"Alder": PORT_SIDE, "Brine": ACROSS, "Cinder": PORT_SIDE, "Drift": OTHER_WAY.format("Cinder"),
+                "Ember": PORT_SIDE, "Flint": ACROSS, "Gull": PORT_SIDE, "Heron": OTHER_WAY.format("Gull")}
 COLUMNS = ["id", "day", "ship_east", "coast_lat", "coast_east", "from_ship", "coast_runs", "high_ground", "depth_m",
            "moon_highest", "note"]
 
@@ -67,15 +72,15 @@ def order_text(o):
 
 
 class Expedition:
-    def __init__(self, name, offline=False, voyages=VOYAGES, orders=ORDERS, table_from=1):
+    def __init__(self, name, offline=False, voyages=VOYAGES, orders=ORDERS):
         self.dir = ROOT / "runs" / name
         if offline and not (self.dir / "ledger.jsonl").exists():
             raise SystemExit(f"there is no recorded run named {name}")
         self.dir.mkdir(parents=True, exist_ok=True)
         config = self.dir / "config.json"
         if not config.exists():
-            config.write_text(json.dumps({"voyages": voyages, "orders": orders, "table_from": table_from}))
-        voyages, orders, self.table_from = json.loads(config.read_text()).values()
+            config.write_text(json.dumps({"voyages": voyages, "orders": orders}))
+        voyages, orders = json.loads(config.read_text()).values()
         self.world = World(PATH, SEED)
         self.ledger = crew.Ledger(self.dir / "ledger.jsonl", offline)
         self.n_voyages, self.n_orders = voyages, orders
@@ -117,7 +122,8 @@ class Expedition:
                            f"{report['to']['lat']}, east {report['to']['reckoned_east']}")
             legs.append({"order": order, "start_h": start, "end_h": v.hour, "ended": report["ended"]})
         track = np.array(v.truth["track"])
-        return {"key": f"{ship}-{number}", "ship": ship, "port": port, "number": number, "task": task,
+        shifts = [(g["start_h"], g["order"]["correct_east_by"]) for g in legs if g["order"]["correct_east_by"]]
+        return {"key": f"{ship}-{number}", "shifts": shifts, "ship": ship, "port": port, "number": number, "task": task,
                 "days": math.ceil(v.hour / DAY_H), "daily_lat": (track[:, 1] + track[:, 3])[::DAY_H].tolist(),
                 "sightings": v.sightings, "names": names, "legs": legs, "truth": v.truth, "history": history}
 
@@ -143,25 +149,24 @@ class Expedition:
             f"high ground {by_id[p['a']]['high_ground']} / {by_id[p['b']]['high_ground']}, depth "
             f"{by_id[p['a']]['depth_m']} / {by_id[p['b']]['depth_m']}, now charted {p['gap_east_deg']} degrees apart"
             for i, p in enumerate(pairs, 1)) or "none"
-        rival = next(p for p in ROOMS if p != port)
-        news = "The rival has published nothing yet."
-        if len(self.rulings[rival]) >= number - 1 >= 1:
-            r = self.rulings[rival][number - 2]
-            news = (f"The rival's proclamation: {r['answer']['proclamation']}\nIts published places, with east measured "
-                    "from its harbour:\n" + "\n".join(
-                        f"{p['name']} ({p['kind']}): latitude {p['lat']}, east {p['east']}, coast runs {p['coast_runs']}, "
-                        f"high ground {p['high_ground']}" for p in r["places"]))
+        news = [self.published(rival, number - 1) for rival in ROOMS if rival != port and number > 1]
+        news = "\n\n".join(news) or "No rival has published anything yet."
         before = past[-1]["clerk_note"] if past else "This is your first ruling."
         prompt = "\n\n".join([f"Voyage {number} is home.", *logs, "The clerk's list of look-alikes:\n" + clerk,
                               "The clerk on your last ruling: " + before, news, "Give your ruling."])
         ships = [s for s, (_, p, _) in SHIPS.items() if p == port]
-        table = (crew.NO_MOON_TABLE if number < self.table_from else
-                 crew.NEW_MOON_TABLE if number == self.table_from > 1 else crew.MOON_TABLE)
-        a = self.ledger.ask(f"r{number}/{port}", crew.room_system(port, ROOMS[port], ships, table), prompt,
+        a = self.ledger.ask(f"r{number}/{port}", crew.room_system(port, ROOMS[port], ships), prompt,
                             crew.ROOM_SCHEMA, ROOM_MODEL, ROOM_EFFORT)
-        return self.apply(voyages, pairs, by_id, a, number >= self.table_from)
+        return self.apply(voyages, pairs, by_id, a)
 
-    def apply(self, voyages, pairs, by_id, a, have_table):
+    def published(self, port, number):
+        r = self.rulings[port][number - 1]
+        places = "\n".join(f"{p['name']} ({p['kind']}): latitude {p['lat']}, east {p['east']}, coast runs {p['coast_runs']}, "
+                           f"high ground {p['high_ground']}" for p in r["places"])
+        return (f"The harbour of {port} proclaims: {r['answer']['proclamation']}\nPlaces on its chart, with east measured "
+                f"from {port}:\n{places}")
+
+    def apply(self, voyages, pairs, by_id, a):
         matches, notes = [], []
         for m in a["accepted_pairs"]:
             if 1 <= m["pair"] <= len(pairs):
@@ -170,34 +175,37 @@ class Expedition:
         for m in a["extra_pairs"]:
             if m["a"] in by_id and m["b"] in by_id and m["a"] != m["b"]:
                 matches.append((m["a"], m["b"], float(np.clip(m["confidence"], 0.1, 1)), m["why"]))
-        rule, per_deg = a["position_rule"], None
-        if rule and "moon" in rule["column"] and not have_table:
-            notes.append("I could not use your moon rule: we have no table of that moon to measure the logs against.")
-        elif rule and "moon" in rule["column"] and abs(rule["value_per_degree_east"]) > 0.5:
-            per_deg = float(rule["value_per_degree_east"])
-            notes.append(f"I applied your rule of {per_deg} minutes per degree to every sighting.")
+        rule, moon = a["position_rule"], None
+        if rule and "moon" in rule["column"]:
+            moon = {"per_deg": rule["value_per_degree_east"], "start": rule["harbour_minutes"], "period": rule["repeats_every"]}
+            if moon["start"] is None or not (moon["period"] or 0) > 60 or abs(moon["per_deg"]) < 0.5:
+                moon = None
+                notes.append("I could not use your moon rule: I need its first time at the harbour and how often it repeats.")
+            else:
+                notes.append(f"I applied your rule of {moon['per_deg']} minutes per degree, starting at {moon['start']} and "
+                             f"repeating every {moon['period']} minutes, to every sighting.")
         elif rule:
             notes.append(f"I could not turn your rule about {rule['column']} into positions.")
-        corrections = adjust(voyages, [m[:3] for m in matches], per_deg)
+        corrections = adjust(voyages, [m[:3] for m in matches], moon)
         charted = charted_east(voyages, corrections)
         for ia, ib, _, _ in matches:
             km = abs(float(wrap(charted[ia] - charted[ib]))) * KM_PER_DEG * np.cos(np.radians(by_id[ia]["coast_lat"]))
             if km > 60:
-                notes.append(f"{ia} and {ib} still lie {km:.0f} km apart; something you believe is fighting it.")
+                notes.append(f"{ia} and {ib} still lie {km * TOLD:.0f} km apart; something you believe is fighting it.")
         for v in voyages:
             notes.append(f"{v['key']} was moved by up to {np.abs(corrections[v['key']]).max():.1f} degrees.")
         places = [{"id": n["sighting"], "name": n["name"], "kind": n["kind"], "lat": by_id[n["sighting"]]["coast_lat"],
                    "east": charted[n["sighting"]], "coast_runs": by_id[n["sighting"]]["coast_runs"],
                    "high_ground": by_id[n["sighting"]]["high_ground"]}
                   for n in a["names"] if n["sighting"] in by_id][:12]
-        return {"answer": a, "matches": matches, "moon_per_deg": per_deg, "corrections": corrections, "places": places,
+        return {"answer": a, "matches": matches, "moon": moon, "corrections": corrections, "places": places,
                 "instructions": {o["ship"]: o["instructions"] for o in a["orders_to_ships"]},
                 "clerk_note": " ".join(notes)}
 
     # the whole run
 
     def run(self):
-        with ThreadPoolExecutor(4) as pool:
+        with ThreadPoolExecutor(8) as pool:
             for n in range(1, self.n_voyages + 1):
                 for v in pool.map(self.sail, SHIPS, repeat(n)):
                     self.voyages[v["key"]] = v
@@ -225,7 +233,8 @@ class Expedition:
             seen = np.array(v["truth"]["seen"])
             km = KM_PER_DEG * np.cos(np.radians(self.world.coast_lat[seen[:, 0].astype(int)]))
             raw.append(np.abs(seen[:, 3]) * km)
-            fixed.append(np.abs(seen[:, 3] + correction_at(ruling["corrections"][v["key"]], seen[:, 1])) * km)
+            shifted = sum((deg * (seen[:, 1] > hour) for hour, deg in v["shifts"]), np.zeros(len(seen)))
+            fixed.append(np.abs(seen[:, 3] - shifted + correction_at(ruling["corrections"][v["key"]], seen[:, 1])) * km)
             vertices |= set(seen[:, 0].astype(int).tolist())
         where = {k: i for v in self.of_port(port, number) for k, (i, *_) in v["truth"].get("sightings", {}).items()}
         w, right = self.world, 0
@@ -236,7 +245,7 @@ class Expedition:
         return {"port": port, "voyage": number, "coast_seen": round(len(vertices) / len(w.coast_lat), 3),
                 "reckoned_error_km": round(float(np.median(raw))), "charted_error_km": round(float(np.median(fixed))),
                 "charted_error_90th_km": round(float(np.percentile(fixed, 90))), "pairs": len(ruling["matches"]),
-                "pairs_right": int(right), "moon_rule": ruling["moon_per_deg"]}
+                "pairs_right": int(right), "moon": ruling["moon"]}
 
 
 def main():
@@ -245,9 +254,8 @@ def main():
     p.add_argument("--replay", action="store_true")
     p.add_argument("--voyages", type=int, default=VOYAGES)
     p.add_argument("--orders", type=int, default=ORDERS)
-    p.add_argument("--table-from", type=int, default=1, help="first ruling at which the harbours have a moon table")
     a = p.parse_args()
-    e = Expedition(a.name, a.replay, a.voyages, a.orders, a.table_from).run()
+    e = Expedition(a.name, a.replay, a.voyages, a.orders).run()
     cost = sum(x["list_price_usd"] for x in e.ledger.entries.values())
     print(f"{len(e.ledger.entries)} answers in the ledger, {e.ledger.calls} new calls, ${cost:.2f} at list price")
     for ship, x in e.exits.items():

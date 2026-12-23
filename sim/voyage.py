@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .world import KM_PER_DEG, MOON_MAX_LAT, R_KM, World, bearing, km_between, step, wrap
+from .world import KM_PER_DEG, MOON_MAX_LAT, R_KM, TOLD, World, bearing, km_between, step, wrap
 
 DAY_H = 24
 SURVEY_KM = 45
@@ -32,7 +32,9 @@ class Voyage:
     seed: tuple
     lat: float = 0.0
     lon: float = 0.0
-    east: float = 0.0  # reckoned degrees east of the port, including the captain's corrections
+    east: float = 0.0  # reckoned degrees east of the port, including the captain's shifts
+    true_east: float = 0.0  # counted on past 180, as a crew counts its days
+    shift: float = 0.0  # the sum of the captain's shifts so far
     hour: int = 0
     lat_error: float = 0.0
     moon: dict | None = None
@@ -64,6 +66,7 @@ class Voyage:
             return False
         logged = speed * self.log_bias
         self.east += logged * np.sin(np.radians(heading)) / (KM_PER_DEG * np.cos(np.radians(self._star_lat())))
+        self.true_east += float(wrap(lon - self.lon))
         self.lat, self.lon = float(lat), float(lon)
         self.hour += 1
         self._watch_moon()
@@ -89,16 +92,15 @@ class Voyage:
 
     def _watch_moon(self):
         """Note the ship's clock when the swift moon crosses overhead, unless cloud or the horizon hides it."""
-        true_east = float(wrap(self.lon - self.port_lon))
-        at = self.world.moon_crossings(self.hour - 1, self.hour, true_east)
+        at = self.world.moon_crossings(self.hour - 1, self.hour, self.true_east)
         if at is None:
             return
         self.moon = None
         if abs(self.lat) < MOON_MAX_LAT and self.rng.random() < 0.8:
-            minutes = at * 60 + true_east / 360 * 1440 + self.rng.normal(0, 2)
+            minutes = at * 60 + self.true_east / 360 * 1440 + self.rng.normal(0, 2)
             day, m = divmod(round(minutes), 1440)
             self.moon = {"clock": f"day {day} {m // 60:02d}h{m % 60:02d}", "minutes": round(minutes), "hour": self.hour,
-                         "ship_east": round(self.east, 2)}
+                         "ship_east": round(self.east, 2), "shift": self.shift}
 
     def _harbour(self):
         """A harbour town in view that has not been logged in the last five days."""
@@ -122,13 +124,14 @@ class Voyage:
             "id": f"{self.ship[0]}{self.number}-{len(self.sightings) + 1:02d}",
             "day": round(self.hour / DAY_H, 1),
             "hour": self.hour,
+            "shift": self.shift,
             "ship_east": round(self.east, 1),
             "coast_lat": round(float(clat + self.lat_error), 1),
             "coast_east": round(float(wrap(clon - self.port_lon) + self._lon_error()), 1),
-            "from_ship": f"{round(km * noise.normal(1, 0.1))} km {rose(toward)}",
+            "from_ship": f"{round(km * TOLD * noise.normal(1, 0.1))} km {rose(toward)}",
             "coast_runs": f"{rose(w.coast_trend[i])}-{rose(w.coast_trend[i] + 180)}",
             "high_ground": f"about {tall} m to the {rose(tall_at)}" if tall else "none, low shore",
-            "depth_m": max(int(round(-float(w.height(self.lat, self.lon)) * noise.normal(1, 0.04), -1)), 10),
+            "depth_m": max(int(round(-float(w.height(self.lat, self.lon)) * TOLD * noise.normal(1, 0.04), -1)), 10),
             "moon_highest": self.moon["clock"] if self.moon and self.hour - self.moon["hour"] < 12 else None,
             "moon": self.moon if self.moon and self.hour - self.moon["hour"] < 12 else None,
         }
@@ -152,7 +155,7 @@ class Voyage:
                 best = (float(h[visible.argmax()]), float(b))
         if best[0] < 250:
             return 0, 0.0
-        rough = best[0] * self.rng.normal(1, 0.06)
+        rough = best[0] * TOLD * self.rng.normal(1, 0.06)
         return int(round(rough, -2)), best[1]
 
     def view(self):
@@ -163,7 +166,7 @@ class Voyage:
             for k in range(1, 13):
                 lat, lon = step(lat, lon, b, 6)
                 if not self.world.is_sea(lat, lon):
-                    found = k * 6
+                    found = round(k * 6 * TOLD)
                     break
             out[rose(b)] = f"land {found} km" if found else "open sea"
         return out
@@ -179,6 +182,7 @@ class Voyage:
 
     def execute(self, order):
         self.east += order["correct_east_by"]
+        self.shift += order["correct_east_by"]
         start, first = self.position(), len(self.sightings)
         until = self.hour + int(order["days"] * DAY_H)
         if order["action"] == "follow_coast":

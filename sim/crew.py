@@ -10,7 +10,9 @@ import tempfile
 import threading
 from pathlib import Path
 
-MAX_CALLS = 200
+from .world import KM_PER_DEG, TOLD
+
+MAX_CALLS = 340
 
 
 class Ledger:
@@ -52,7 +54,7 @@ class Ledger:
         problem = ""
         for _ in range(2):
             try:
-                run = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=240, cwd=self.cabin,
+                run = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=420, cwd=self.cabin,
                                      check=False)
                 out = json.loads(run.stdout)
                 if not out.get("is_error") and out.get("structured_output"):
@@ -91,10 +93,10 @@ CAPTAIN_SCHEMA = obj(
 ROOM_SCHEMA = obj(
     accepted_pairs=arr(obj(pair=INT, confidence=NUM, why=STR)),
     extra_pairs=arr(obj(a=STR, b=STR, confidence=NUM, why=STR)),
-    position_rule={"anyOf": [{"type": "null"}, obj(column=STR, value_per_degree_east=NUM, why=STR)]},
+    position_rule={"anyOf": [{"type": "null"}, obj(column=STR, value_per_degree_east=NUM, harbour_minutes=MAYBE_NUM,
+                                                   repeats_every=MAYBE_NUM, why=STR)]},
     names=arr(obj(sighting=STR, name=STR, kind=STR)),
-    rival_port_east_of_ours=MAYBE_NUM,
-    rival_why=STR,
+    rivals=arr(obj(harbour=STR, east_of_ours=NUM, why=STR)),
     borrow=arr(STR),
     orders_to_ships=arr(obj(ship=STR, instructions=STR)),
     proclamation=STR,
@@ -103,20 +105,20 @@ ROOM_SCHEMA = obj(
 
 EXIT_SCHEMA = obj(world=STR, confidence=NUM, why=STR)
 
-SEA_FACTS = """What is known: the world is a ball and one degree of latitude is 59 km. Your latitude comes from the stars \
-and is good to about a third of a degree. How far east or west you are cannot be measured. It is only reckoned from \
-your heading and logged speed, and currents nobody can see push the ship. East is given in degrees from your home \
-harbour, negative for west. Your ship makes 100 to 220 km a day, less into the wind. From the deck you see low land \
-at about 45 km and mountains from much farther. By old custom each crew logs moon_highest, the last time the swift \
-moon stood at its highest by the ship's clock, which is set to the sun each noon wherever the ship is. It is blank when \
-cloud hides the moon or it does not rise."""
+SEA_FACTS = f"""What is known: the world is a ball and one degree of latitude is {KM_PER_DEG * TOLD:.0f} km. Your latitude \
+comes from the stars and is good to about a third of a degree. How far east or west you are cannot be measured. It is \
+only reckoned from your heading and logged speed, and currents nobody can see push the ship. East is given in degrees \
+from your home harbour, negative for west. Your ship makes {round(100 * TOLD, -1):.0f} to {round(220 * TOLD, -1):.0f} km \
+a day, less into the wind. From the deck you see low land at about {45 * TOLD:.0f} km and mountains from much farther. By \
+old custom each crew logs moon_highest, the last time the swift moon stood at its highest by the ship's clock, which is \
+set to the sun each noon wherever the ship is. It is blank when cloud hides the moon or it does not rise."""
 
 
 def captain_system(ship, captain, port, character, orders):
     return f"""You are Captain {captain}, master of the {ship}, out of {port}. {character}
 
 No one has ever charted this sea. Your chart room wants coastline: long stretches of it, and places seen more than \
-once so that errors show. Another harbour is said to exist somewhere and to be drawing its own chart.
+once so that errors show. Other harbours are said to exist and to be drawing charts of their own.
 
 {SEA_FACTS}
 
@@ -126,24 +128,17 @@ to 6 days:
 stop_at_new_land is true.
 - follow_coast: keep the shore on your port (left) or starboard (right) side. heading is ignored.
 - correct_east_by: degrees to add to your reckoned east from now on, if you are convinced your reckoning is off. \
-Usually 0.
+Usually 0. It is written in the log.
 - names: name a sighting only if the place is memorable. Invent names; never use a real place name. Often empty.
 - note: at most 35 words for the log. Say what you believe and why you chose this order."""
 
 
-MOON_TABLE = """Your harbour keeps a moon table for its festivals: ships always sail on a day when the swift moon stands \
-highest over the harbour at 06h12, and there it does so again every 10 hours 48.5 minutes."""
-NEW_MOON_TABLE = """New this season: your harbour's astronomers have finished a table of the swift moon. Ships have always \
-sailed on a day when it stands highest over the harbour at 06h12, and there it does so again every 10 hours 48.5 \
-minutes. The clerk can now check old logs against the table as well as new ones."""
-NO_MOON_TABLE = "Nobody has yet made a table of when the swift moon stands highest over your harbour."
+def room_system(port, character, ships):
+    return f"""You run the chart room at {port}. {character} Your ships are {' and '.join(ships)}. Rival \
+harbours keep their own chart rooms, and each measures east from its own harbour, not yours.
 
-
-def room_system(port, character, ships, table=MOON_TABLE):
-    return f"""You run the chart room at {port}. {character} Your ships are {' and '.join(ships)}. A rival harbour keeps \
-its own chart room and measures east from its own harbour, not yours.
-
-{SEA_FACTS} {table}
+{SEA_FACTS} By custom every ship sails at the same point in the swift moon's round, so day 0 is alike for every \
+voyage. Nobody has made a table of when that moon stands highest over your harbour.
 
 You decide what to believe. A clerk then does the arithmetic: for every voyage he bends the reckoned track as little \
 as he can so that sightings you call the same place land on the same spot. If you wrongly join two places, the chart \
@@ -154,12 +149,15 @@ Answer with:
 Many on his list are only look-alikes. Take none if none convince you.
 - extra_pairs: other sightings you judge to be the same place, by id.
 - position_rule: if some column of the logs tells you how far east a ship really was, better than reckoning does, \
-name the column and give how much it changes per degree east of the harbour (minutes, for a time). The clerk will use \
-it for every sighting. Otherwise null.
+name the column and give how much it changes per degree east of the harbour (minutes, for a clock time). For a clock \
+time that comes round again and again, also give harbour_minutes, its first time at your harbour in minutes after the \
+start of day 0, and repeats_every, the minutes from one time to the next at your harbour, as exactly as you can. The \
+clerk will use your figures as they are for every sighting, so an error in them bends the chart. Otherwise null.
 - names: the places your published chart will name, up to 12, by sighting id. Invent names; never use a real one. \
 kind is a word such as cape, bay, island, mountain, harbour.
-- rival_port_east_of_ours: your estimate in degrees, or null if you cannot tell. rival_why: your evidence.
-- borrow: names from the rival's chart that you copy onto yours. Empty if none.
+- rivals: for each rival harbour you can place, its name, how many degrees east of yours it lies, and your evidence. \
+Empty if you cannot place any.
+- borrow: names from the rivals' charts that you copy onto yours. Empty if none.
 - orders_to_ships: where each ship should go next and what it should settle, at most 50 words each.
 - proclamation: what you announce to the harbour, at most 60 words.
 - doubts: what you privately doubt about your own chart, at most 60 words.
