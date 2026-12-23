@@ -395,7 +395,10 @@ function pick(x, y) {
       box.append(el('p', '', `That is mostly ${port}’s own moon table. It worked the table out from its logs, and by this day it puts a ship ${off(drift)}.`));
       return;
     }
-    if (drift * fixed > 0 && km(drift) > km(fixed) / 4) box.append(el('p', '', `About ${km(drift)} km of that comes from ${port}’s own moon table, which it worked out from its logs.`));
+    if (km(drift) >= 10) {
+      const rest = drift * fixed < 0 ? 'Other errors outweigh that.' : Math.abs(drift) > Math.abs(fixed) ? 'Other errors partly cancel that.' : 'Other errors add the rest.';
+      box.append(el('p', '', `${port}’s own moon table, worked out from its logs, puts a ship ${off(drift)} by this day. ${rest}`));
+    }
   }
   const gap = ruling?.per_deg && v.moon_hours ? Math.min(...v.moon_hours.map((h) => Math.abs(h - c.hour[k]))) / DAY : 0;
   if (gap > 3) box.append(el('p', '', `The nearest moon reading in this ship’s log is ${Math.round(gap)} days away, so the clerk had to lean on the captain’s reckoning.`));

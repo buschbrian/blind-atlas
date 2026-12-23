@@ -45,13 +45,16 @@ poleward of about 70.4 degrees.
 
 Nobody tells the agents this rule, but the chart rooms get strong hints. Their instructions say that:
 
-- some column of the logs may tell how far east a ship was, better than reckoning does;
-- a rule about a clock time that comes round again needs a first time at the harbour and a repeat;
+- each crew logs when the swift moon stood highest by the ship's clock, which is set to the sun each noon wherever the
+  ship is;
+- some column of the logs may tell how far east a ship was, better than reckoning does, and if so the room should give
+  its change per degree east, in minutes for a clock time;
+- for a clock time that comes round again, the room should also give the first time at its harbour and the repeat;
 - every ship sails at the same point in the moon's round, and nobody has made a table of when it stands highest.
 
-So the choice of the moon is partly led. What a room must work out alone is that later means farther east, how many
-minutes a degree is worth, and the two times, from logs whose own positions are wrong. The clerk uses its numbers as
-given, right or wrong.
+Together these all but point at the moon. What a room must work out alone is how many minutes a degree is worth, in
+which direction, and the two times, from logs whose own positions are wrong. The clerk uses its numbers as given, right
+or wrong.
 
 ## From ruling to chart
 
@@ -112,10 +115,11 @@ These had four captains, two harbours, true lengths, and a moon table that the h
 
 These are median east-west errors along the coast. Both runs use the same world and the same voyage 1 orders.
 
-- In both runs, both chart rooms worked out the moon rule at their first ruling, at 5.8 minutes per degree, with much
-  the same hints. In `late-table` they had no table, so they inferred one from the ships' logs. By ruling 2 both had the
-  moon's period to within 10 seconds. The clerk could not use it, because that version let him use only the harbour's
-  own table.
+- In both runs, both chart rooms gave the moon rule at their first ruling, at 5.8 minutes per degree. They had the same
+  hints about the moon's clock time and about naming a column. In `first-light` they also had the table itself. In
+  `late-table` they had none, and nobody asked them for its two times, but they inferred both from the ships' logs. By
+  ruling 2 both had the moon's period to within 10 seconds. The clerk could not use it, because that version let him use
+  only the harbour's own table.
 - Joins were cautious and mostly right.
 - After the last voyage, six of the eight captain interviews named Mars, from the size of the world and its fast moon.
   No log or ruling named it before that, and none matched the coastline.
