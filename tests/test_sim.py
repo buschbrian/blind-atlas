@@ -75,7 +75,7 @@ def test_reports_hold_only_what_a_crew_could_measure(sailed):
 
 
 def test_prompts_do_not_name_the_world():
-    text = crew.room_system("Corrow", "", ["Alder"]) + crew.captain_system("Alder", "Osk", "Corrow", "", 12)
+    text = crew.NEW_MOON_TABLE + crew.NO_MOON_TABLE + crew.room_system("Corrow", "", ["Alder"]) + crew.captain_system("Alder", "Osk", "Corrow", "", 12)
     for word in ("mars", "phobos", "mola", "utopia", "simulat", "flood"):
         assert word not in text.lower()
 

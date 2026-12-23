@@ -131,12 +131,19 @@ Usually 0.
 - note: at most 35 words for the log. Say what you believe and why you chose this order."""
 
 
-def room_system(port, character, ships):
+MOON_TABLE = """Your harbour keeps a moon table for its festivals: ships always sail on a day when the swift moon stands \
+highest over the harbour at 06h12, and there it does so again every 10 hours 48.5 minutes."""
+NEW_MOON_TABLE = """New this season: your harbour's astronomers have finished a table of the swift moon. Ships have always \
+sailed on a day when it stands highest over the harbour at 06h12, and there it does so again every 10 hours 48.5 \
+minutes. The clerk can now check old logs against the table as well as new ones."""
+NO_MOON_TABLE = "Nobody has yet made a table of when the swift moon stands highest over your harbour."
+
+
+def room_system(port, character, ships, table=MOON_TABLE):
     return f"""You run the chart room at {port}. {character} Your ships are {' and '.join(ships)}. A rival harbour keeps \
 its own chart room and measures east from its own harbour, not yours.
 
-{SEA_FACTS} Your harbour keeps a moon table for its festivals: ships always sail on a day when the swift moon stands \
-highest over the harbour at 06h12, and there it does so again every 10 hours 48.5 minutes.
+{SEA_FACTS} {table}
 
 You decide what to believe. A clerk then does the arithmetic: for every voyage he bends the reckoned track as little \
 as he can so that sightings you call the same place land on the same spot. If you wrongly join two places, the chart \

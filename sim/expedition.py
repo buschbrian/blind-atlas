@@ -67,9 +67,13 @@ def order_text(o):
 
 
 class Expedition:
-    def __init__(self, name, offline=False, voyages=VOYAGES, orders=ORDERS):
+    def __init__(self, name, offline=False, voyages=VOYAGES, orders=ORDERS, table_from=1):
         self.dir = ROOT / "runs" / name
         self.dir.mkdir(parents=True, exist_ok=True)
+        config = self.dir / "config.json"
+        if not config.exists():
+            config.write_text(json.dumps({"voyages": voyages, "orders": orders, "table_from": table_from}))
+        voyages, orders, self.table_from = json.loads(config.read_text()).values()
         self.world = World(PATH, SEED)
         self.ledger = crew.Ledger(self.dir / "ledger.jsonl", offline)
         self.n_voyages, self.n_orders = voyages, orders
@@ -149,11 +153,13 @@ class Expedition:
         prompt = "\n\n".join([f"Voyage {number} is home.", *logs, "The clerk's list of look-alikes:\n" + clerk,
                               "The clerk on your last ruling: " + before, news, "Give your ruling."])
         ships = [s for s, (_, p, _) in SHIPS.items() if p == port]
-        a = self.ledger.ask(f"r{number}/{port}", crew.room_system(port, ROOMS[port], ships), prompt,
+        table = (crew.NO_MOON_TABLE if number < self.table_from else
+                 crew.NEW_MOON_TABLE if number == self.table_from > 1 else crew.MOON_TABLE)
+        a = self.ledger.ask(f"r{number}/{port}", crew.room_system(port, ROOMS[port], ships, table), prompt,
                             crew.ROOM_SCHEMA, ROOM_MODEL, ROOM_EFFORT)
-        return self.apply(port, voyages, pairs, by_id, a)
+        return self.apply(voyages, pairs, by_id, a, number >= self.table_from)
 
-    def apply(self, port, voyages, pairs, by_id, a):
+    def apply(self, voyages, pairs, by_id, a, have_table):
         matches, notes = [], []
         for m in a["accepted_pairs"]:
             if 1 <= m["pair"] <= len(pairs):
@@ -163,7 +169,9 @@ class Expedition:
             if m["a"] in by_id and m["b"] in by_id and m["a"] != m["b"]:
                 matches.append((m["a"], m["b"], float(np.clip(m["confidence"], 0.1, 1)), m["why"]))
         rule, per_deg = a["position_rule"], None
-        if rule and "moon" in rule["column"] and abs(rule["value_per_degree_east"]) > 0.5:
+        if rule and "moon" in rule["column"] and not have_table:
+            notes.append("I could not use your moon rule: we have no table of that moon to measure the logs against.")
+        elif rule and "moon" in rule["column"] and abs(rule["value_per_degree_east"]) > 0.5:
             per_deg = float(rule["value_per_degree_east"])
             notes.append(f"I applied your rule of {per_deg} minutes per degree to every sighting.")
         elif rule:
@@ -235,8 +243,9 @@ def main():
     p.add_argument("--replay", action="store_true")
     p.add_argument("--voyages", type=int, default=VOYAGES)
     p.add_argument("--orders", type=int, default=ORDERS)
+    p.add_argument("--table-from", type=int, default=1, help="first ruling at which the harbours have a moon table")
     a = p.parse_args()
-    e = Expedition(a.name, a.replay, a.voyages, a.orders).run()
+    e = Expedition(a.name, a.replay, a.voyages, a.orders, a.table_from).run()
     cost = sum(x["list_price_usd"] for x in e.ledger.entries.values())
     print(f"{len(e.ledger.entries)} answers in the ledger, {e.ledger.calls} new calls, ${cost:.2f} at list price")
     for ship, x in e.exits.items():
