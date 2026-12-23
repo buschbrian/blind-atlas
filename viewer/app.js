@@ -339,8 +339,9 @@ function pick(x, y) {
       if (d < best.d) best = { d, v, k };
     }
   }
-  box.hidden = !best.v;
-  if (!best.v) return;
+  if (!best.v) { box.hidden = true; return; }
+  set({ playing: false });
+  box.hidden = false;
   $('panel').scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
   const { v, k } = best, c = v.coast, port = run.ships[v.ship].port, done = Math.round(eased.round);
   const cos = Math.cos(c.lat[k] * rad), km = (deg) => Math.round(Math.abs(deg) * KM_PER_DEG * cos), off = (deg) => (km(deg) < 1 ? 'in the right place' : `${km(deg)} km too far ${deg > 0 ? 'east' : 'west'}`);

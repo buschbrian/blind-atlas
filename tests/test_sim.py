@@ -83,7 +83,7 @@ def test_no_question_names_the_world():
     texts += [crew.room_system(port, character, list(SHIPS)) for port, character in ROOMS.items()]
     for ledger in (ROOT / "runs").glob("*/ledger.jsonl"):
         texts += [json.loads(line)["prompt"] for line in ledger.read_text().splitlines()]
-    names = re.compile(r"\b(mars|martian|phobos|deimos|mola|nasa|viking|zhurong|utopia|elysium|arcadia|acidalia|chryse|"
+    names = re.compile(r"\b(mars|martian|phobos|deimos|mola|nasa|viking|pathfinder|phoenix|jezero|hellas|syrtis|marineris|zhurong|utopia|elysium|arcadia|acidalia|chryse|"
                        r"alba|olympus|tharsis|vastitas|isidis|deuteronilus|simulat\w*|flooded)\b", re.IGNORECASE)
     assert [m.group() for t in texts for m in names.finditer(t)] == []
 
