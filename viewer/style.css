@@ -18,6 +18,8 @@ p { margin: 0 0 8px; }
 header p { color: var(--soft); }
 #runs { display: flex; flex-direction: column; font-size: 13px; }
 #runs a { color: var(--soft); padding: 4px 0 4px 10px; border-left: 2px solid var(--line); }
+#yourself { margin: 10px 0 0; }
+#yourself a { color: var(--text); }
 #runs a[aria-current] { color: var(--text); border-color: var(--text); text-decoration: none; }
 section { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
 .entry { margin: 0 0 14px; }

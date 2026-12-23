@@ -1,0 +1,59 @@
+/* The game's own parts. style.css holds what both pages share. */
+#panel { bottom: 0; }
+[hidden] { display: none !important; }
+.soft { color: var(--soft); font-size: 13px; }
+a { color: inherit; }
+label h2 { display: inline-block; }
+input[type="text"], input[type="number"] { font: inherit; color: var(--text); background: var(--night); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 10px; min-height: 36px; }
+select { font: inherit; color: var(--text); background: var(--night); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-height: 36px; }
+input[type="number"] { width: 76px; font-variant-numeric: tabular-nums; }
+#ship { width: 100%; margin-bottom: 12px; }
+.main { width: 100%; border-radius: 6px; background: var(--press); color: var(--night); border-color: var(--press); font-weight: 600; font-size: 15px; min-height: 44px; }
+.main:hover { background: #fff; }
+.main:disabled { opacity: 0.45; cursor: default; background: var(--press); }
+button:disabled { opacity: 0.45; cursor: default; }
+#harbours { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#harbours button { border-radius: 6px; text-align: left; min-height: 52px; font-size: 15px; font-weight: 600; }
+#harbours span { display: block; font-size: 13px; font-weight: 400; opacity: 0.75; }
+#pips { display: flex; gap: 4px; margin: 4px 0 14px; }
+#pips i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+#pips i.spent { background: var(--soft); }
+#pips i.now { background: #ffd479; }
+#where { display: grid; grid-template-columns: 1fr 1.25fr 1.9fr; gap: 10px; margin: 0 0 12px; }
+#where dt { font-size: 12px; color: var(--soft); }
+#where dd { margin: 0; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#name-place { display: flex; gap: 8px; margin: 4px 0 0; }
+#name-place input { flex: 1; min-width: 0; }
+#name-place button { border-radius: 6px; }
+#order { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.wide button { flex: 1; }
+.how { display: grid; grid-template-columns: 132px 1fr; gap: 14px; align-items: center; margin: 12px 0 8px; }
+.how .group button { padding: 8px 4px; }
+#dial { width: 132px; height: 132px; touch-action: none; cursor: pointer; border-radius: 50%; }
+#dial .ring { fill: var(--night); stroke: var(--line); }
+#dial .land { fill: #b9854f; }
+#dial text { fill: var(--soft); font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+#dial .needle { stroke: #ffd479; stroke-width: 4; stroke-linecap: round; }
+#dial .tip { fill: #ffd479; }
+.field { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.check { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.check input, #days { accent-color: #e6ebee; }
+#days { width: 100%; margin: 0; }
+#sail { margin-top: 8px; }
+details { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+summary { cursor: pointer; font-weight: 650; }
+details > :nth-child(2) { margin-top: 8px; }
+.scroll { overflow: auto; max-height: 240px; scrollbar-width: thin; }
+#moons td:first-child, #log td:first-child { text-align: left; padding-left: 0; }
+#log td, #log th { white-space: nowrap; }
+#ask, #answer button { border-radius: 6px; margin-top: 10px; white-space: normal; }
+#answer { margin-top: 10px; }
+#home .big { font-size: 30px; font-weight: 650; line-height: 1.15; letter-spacing: -0.01em; margin: 0 0 4px; }
+#home tr.you { font-weight: 650; }
+#home tr.you th { color: var(--text); font-weight: 650; }
+#home tr i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; background: var(--c); }
+@media (max-width: 760px) {
+  #panel { bottom: 0; height: 56%; }
+  #where dd { font-size: 17px; }
+}

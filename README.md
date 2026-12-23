@@ -12,6 +12,12 @@ Local project. Nothing here is published.
 Open http://127.0.0.1:8795. Press Play, switch between the charts, then press Reveal Mars. Click any stretch of coast
 to see who drew it and why it sits where it does.
 
+## Play it
+
+With the same server running, open http://127.0.0.1:8795/play.html. You take a ship from one of the four harbours, with
+twelve orders and the same instruments as the AI captains. The page says where you were only at the end. It needs no AI
+calls, and your voyage is saved in the browser.
+
 ## Run it
 
     uv sync
@@ -26,9 +32,11 @@ stopped.
 The first two runs, `first-light` and `late-table`, had four captains and simpler rules. The globe still shows them, but
 the current code cannot replay them. To do that, check out the tag `first-two-runs`.
 
+If the world changes, run `uv run python -m sim.pack` to write the game's copy of it.
+
 ## Check it
 
     uv run ruff check .
-    uv run pytest -q
+    uv run pytest -q          # the game tests also need node
 
 See [docs/design.md](docs/design.md) for how it works and what is real or invented.

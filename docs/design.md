@@ -12,7 +12,8 @@ a decision somebody made.
 | Captains: where to go, what to note, when to doubt | `sim/crew.py` | AI, eight of them |
 | Chart rooms: which sightings are the same place, what to name, whom to believe | `sim/crew.py` | AI, four of them |
 | The clerk: finds look-alikes, bends tracks to fit the ruling | `sim/chartroom.py` | Code |
-| The replay | `viewer/` | Code |
+| The replay | `viewer/index.html`, `app.js` | Code |
+| The game | `viewer/play.html`, `play.js`, `game/` | Code. The captain is a person |
 
 The agents make judgments and the code does all the arithmetic. No agent draws a line on the map.
 
@@ -123,6 +124,24 @@ These are median east-west errors along the coast. Both runs use the same world 
 - Joins were cautious and mostly right.
 - After the last voyage, six of the eight captain interviews named Mars, from the size of the world and its fast moon.
   No log or ruling named it before that, and none matched the coastline.
+
+## The game
+
+`viewer/play.html` lets a person take a ship. It runs in the browser with no server and no AI calls.
+
+![A voyage in progress](pictures/game-at-sea.png)
+
+- `sim/pack.py` packs the world into `viewer/data/world.bin`, 2.6 MB. `viewer/game/` is a copy of the ship in JavaScript.
+  `tests/test_game.py` sails the same orders in Python and JavaScript, without luck, and fails if they part.
+- The player gets what the AI captains got: latitude, reckoned east, sightings, the moon's clock time, land in eight
+  directions, and distances that are 1.25 times the real ones.
+- The score is the length of coast drawn within 50 km, east or west, of its true place. Following one shore for twelve
+  orders draws as much coast as the best AI captain, so length alone would reward no judgment. On their first voyages,
+  by their own reckoning, the AI captains placed 34 to 4,119 km.
+- The moon is a puzzle. A player can ask for help, and gets the last moon table that the harbour's chart room worked out
+  in `four-harbours`. The ending says when a player had that help, because the AI captains did not.
+- A voyage is its harbour, its seed and its orders. The same three always give the same voyage in the same browser.
+- The true map is in the page, so a determined player can look at it.
 
 ## The record
 

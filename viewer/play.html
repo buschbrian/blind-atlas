@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Blind Atlas: take a ship</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23cdd6d8'/%3E%3Cpath d='M6 18q5-8 10-3t10-5' fill='none' stroke='%2314212b' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="play.css">
+<script type="module" src="play.js"></script>
+</head>
+<body>
+<canvas id="globe" aria-label="Globe with the coast you have drawn. Drag to turn it. While you steer, click it to aim."></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<main id="panel">
+  <div id="choose">
+    <h1>The Blind Atlas</h1>
+    <p>There is an ocean here that nobody has charted. Your crew can measure how far north you are. How far east, you can only guess.</p>
+    <p>You have twelve orders. Draw as much coast as you can, in the right place.</p>
+    <p id="resume" hidden><button id="continue" class="main"></button></p>
+    <section>
+      <h2 id="harbour-title">Choose a harbour</h2>
+      <p id="loading" class="soft" role="status">Loading the ocean.</p>
+      <div id="harbours" role="group" aria-labelledby="harbour-title"></div>
+    </section>
+    <section>
+      <label for="ship"><h2>Name your ship</h2></label>
+      <input id="ship" type="text" maxlength="20" value="Wren" autocomplete="off">
+      <button id="start" class="main" disabled>Put to sea</button>
+    </section>
+    <section>
+      <p class="soft">Eight AI captains have sailed this ocean, just as blind. <a href="index.html">Watch their expedition</a>, but it gives away where you are.</p>
+    </section>
+  </div>
+
+  <div id="sea" hidden>
+    <h1 id="title"></h1>
+    <div id="pips" role="img"></div>
+    <dl id="where">
+      <div><dt>Day</dt><dd id="day"></dd></div>
+      <div><dt>Latitude</dt><dd id="lat"></dd></div>
+      <div><dt>East of home, you think</dt><dd id="east"></dd></div>
+    </dl>
+    <div id="report" aria-live="polite"></div>
+    <form id="name-place" hidden>
+      <input id="place" type="text" maxlength="24" placeholder="Name this place" aria-label="Name this place" autocomplete="off">
+      <button>Name it</button>
+    </form>
+
+    <form id="order">
+      <h2>Your order</h2>
+      <div class="group wide" role="group" aria-label="What to do">
+        <button type="button" data-action="steer">Steer</button>
+        <button type="button" data-action="follow">Follow the coast</button>
+      </div>
+      <div class="how">
+        <svg id="dial" viewBox="-100 -100 200 200" role="slider" tabindex="0" aria-label="Heading" aria-valuemin="0" aria-valuemax="359"></svg>
+        <div>
+          <div data-for="steer">
+            <label class="field">Heading <input id="heading" type="number" min="0" max="359" step="1" inputmode="numeric"></label>
+            <label class="check"><input id="stop" type="checkbox" checked> Stop at new land</label>
+          </div>
+          <div data-for="follow" class="group wide" role="group" aria-label="Keep the land on">
+            <button type="button" data-side="port">Land on left</button>
+            <button type="button" data-side="starboard">Land on right</button>
+          </div>
+          <label class="field" for="days">For <output id="days-out"></output></label>
+          <input id="days" type="range" min="1" max="6" step="1" value="6">
+        </div>
+      </div>
+      <p class="soft">Brown marks land in view. <span data-for="steer">Drag the needle, or click the globe to aim.</span></p>
+      <div class="field"><label for="shift">Move my reckoning</label> <input id="shift" type="number" min="0" max="60" step="0.1" value="0">°
+        <select id="way" aria-label="Direction to move it"><option value="1">east</option><option value="-1">west</option></select></div>
+      <button id="sail" class="main">Sail</button>
+    </form>
+
+    <details id="moon">
+      <summary>Moon log</summary>
+      <p class="soft">By old custom the crew notes when the swift moon last stood highest, by the ship’s clock. The clock is set to the sun each noon, wherever you are.</p>
+      <div class="scroll"><table id="moons"></table></div>
+      <button type="button" id="ask">Ask the chart room what it means</button>
+      <div id="answer"></div>
+    </details>
+    <details>
+      <summary>Ship’s log</summary>
+      <div class="scroll"><table id="log"></table></div>
+    </details>
+    <details>
+      <summary>What your crew knows</summary>
+      <p>The world is a ball. One degree of latitude is <span id="degree"></span> km. Your latitude comes from the stars and is good to about a third of a degree.</p>
+      <p>Your east is worked out from your heading and speed. Currents that nobody can see push the ship, so it drifts away from the truth.</p>
+      <p>Your harbour lies at 0° east. If you see it again, you know exactly how wrong you are.</p>
+      <p>Moving your reckoning changes everything you draw from then on. It does not move what you have already drawn.</p>
+    </details>
+  </div>
+
+  <div id="home" hidden></div>
+</main>
+
+<div id="controls" hidden>
+  <div class="group" role="group" aria-label="Where to draw the coast">
+    <button data-show="reckoned">As you reckoned</button>
+    <button data-show="charted"></button>
+    <button data-show="truth">Where it really is</button>
+  </div>
+  <div class="group"><button id="others" aria-pressed="false">AI captains</button></div>
+  <div class="group"><button id="reveal" aria-pressed="false">Reveal the world</button></div>
+</div>
+<p id="problem" hidden></p>
+</body>
+</html>

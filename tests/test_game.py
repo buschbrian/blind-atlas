@@ -1,0 +1,76 @@
+"""The game sails its own copy of the ship. These tests hold it to the Python original."""
+import json
+import shutil
+import subprocess
+
+import numpy as np
+import pytest
+
+from sim.chartroom import adjust
+from sim.expedition import ROOT, SEED
+from sim.export import segments
+from sim.fetch import PATH
+from sim.pack import OUT, pack
+from sim.voyage import Voyage
+from sim.world import World, wrap
+
+pytestmark = pytest.mark.skipif(not PATH.exists() or not shutil.which("node"), reason="needs the terrain and node")
+MOON = {"per_deg": 5.802, "start": 368, "period": 648.58}
+ENDED = {"time": "time ran out", "land": "stopped: new land", "blocked": "stopped: land or shoals", "no coast": "no coast",
+         "hemmed in": "stopped: hemmed in"}
+
+
+class NoLuck:
+    def normal(self, mean, sd):
+        return mean
+
+    def random(self):
+        return 0.5
+
+
+@pytest.fixture(scope="module")
+def world():
+    return World(PATH, SEED)
+
+
+def test_the_packed_world_is_up_to_date(world):
+    assert OUT.read_bytes() == pack(world)
+
+
+@pytest.mark.parametrize("port", ["Corrow", "Tamsin", "Ostrel", "Hask"])
+def test_the_browser_ship_sails_like_the_python_one(world, port, monkeypatch):
+    monkeypatch.setattr(np.random, "default_rng", lambda seed=None: NoLuck())
+    game = [{"action": "follow", "side": "port", "days": 6, "shift": 0}] * 3
+    game += [{"action": "steer", "heading": h, "days": 5, "stop": h == 200, "shift": 1.5 if h == 200 else 0} for h in (90, 200, 310)]
+    game += [{"action": "follow", "side": "starboard", "days": 6, "shift": 0}] * 3
+    v, ended = Voyage(world, port, port, 1, (0,)), []
+    for o in game:
+        ended.append(v.execute({
+            "action": "follow_coast" if o["action"] == "follow" else "steer", "coast_side": o.get("side"), "heading": o.get("heading"),
+            "days": o["days"], "stop_at_new_land": o.get("stop"), "correct_east_by": o["shift"]})["ended"])
+    out = subprocess.run(["node", str(ROOT / "tests" / "sail.mjs")], input=json.dumps({"port": port, "orders": game, "moon": MOON}),
+                         capture_output=True, text=True, check=True)
+    js = json.loads(out.stdout)
+
+    assert all(a.startswith(ENDED[b]) for a, b in zip(ended, js["ended"], strict=True)), (ended, js["ended"])
+    a, b = np.array(v.truth["track"]), np.array(js["track"])
+    assert a.shape == b.shape
+    assert np.abs(wrap(a - b)).max() < 1e-6
+    seen, js_seen = [[s[:2] for s in map(tuple, x)] for x in (v.truth["seen"], js["seen"])]
+    assert sorted(seen) == sorted(js_seen)
+    joined = {(seen[k], seen[m]) for k, m in segments(world, v.truth["seen"])}
+    assert joined == {(js_seen[k], js_seen[m]) for k, m in zip(js["segments"][::2], js["segments"][1::2])}
+    assert [f"land {x} km" if x else "open sea" for x in js["view"]] == list(v.view().values())
+    for p, q in zip(v.sightings, js["sightings"], strict=True):
+        i = q["vertex"]
+        twins = (world.coast_lat == world.coast_lat[i]) & (world.coast_lon == world.coast_lon[i])  # where a coastline closes
+        for k in ("id", "hour", "from_ship", "moon_highest", *([] if twins.sum() > 1 else ["coast_runs"])):
+            assert p[k] == q[k]
+        assert p.get("note") == q["note"]
+        for k in ("ship_east", "coast_lat", "coast_east"):
+            assert p[k] == pytest.approx(q[k], abs=0.101)
+        assert p["depth_m"] == pytest.approx(q["depth_m"], abs=21)
+        tall = [int(x["high_ground"].split()[1]) if x["high_ground"].startswith("about") else 0 for x in (p, q)]
+        assert tall[0] == pytest.approx(tall[1], abs=101) or max(tall) <= 400
+    voyage = {"key": "x", "days": -(-v.hour // 24), "daily_lat": (a[:, 1] + a[:, 3])[::24].tolist(), "sightings": v.sightings}
+    assert np.abs(adjust([voyage], [], MOON)["x"] - js["corrections"]).max() < 0.05
