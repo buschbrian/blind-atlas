@@ -14,10 +14,10 @@ to see who drew it and why it sits where it does.
 
 ## Play it
 
-With the same server running, open http://127.0.0.1:8795/play.html. Pick a ship and one of the four harbours. Then
-each tap on an arrow is one order, and you have twelve. Fog covers the planet and clears where you sail. You have the same
-instruments as the AI captains, and the page says where you were only at the end. It needs no AI calls, and your voyage is
-saved in the browser.
+With the same server running, open http://127.0.0.1:8795/play.html. Pick a ship and one of the four harbours, or
+start somewhere unknown: a new shore under a new sky every time. Then each tap on an arrow is one order, and you have
+twelve. Fog covers the planet and clears where you sail. The page says where you were only at the end. It needs no AI
+calls, and your voyage is saved in the browser.
 
 ## Run it
 

@@ -1,9 +1,9 @@
-import { correct, DAY, forGlobe, grade, luck, ORDERS, Voyage } from './game/voyage.js';
+import { correct, DAY, forGlobe, grade, landfall, luck, ORDERS, Voyage } from './game/voyage.js';
 import { bearing, KM_PER_DEG, loadWorld, mod, step } from './game/world.js';
-import { Seen, sky, surface } from './game/planet.js';
+import { Seen, SKIES, sky, surface } from './game/planet.js';
 import { $, at, correction, createGlobe, el, rad } from './globe.js';
 
-const SAVE = 'blind-atlas-voyage', DAYS = 6, NEAR = 1.85, CREAM = '#ffe9c4';
+const SAVE = 'blind-atlas-voyage-2', LAST_SKY = 'blind-atlas-sky', UNKNOWN = 'Somewhere unknown', DAYS = 6, NEAR = 1.85, CREAM = '#ffe9c4';
 const INK = { Alder: '#6fa8e8', Brine: '#4fc3c7', Cinder: '#f08a7d', Drift: '#f2b35e', Ember: '#b79af0', Flint: '#ec8fd2', Gull: '#7fd18c', Heron: '#cdd75a' };
 const SHIPS = ['Wren', 'Petrel', 'Kestrel', 'Plover', 'Skua', 'Tern'];
 const NAMES = ['Cape Patience', 'Lantern Point', 'Second Thoughts', 'The Long Wait', 'Cold Supper Bay', 'Quiet Head', 'Point Maybe', 'The Doorstep',
@@ -22,7 +22,7 @@ const side = (rose) => WINDS[toward(['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 
 const seen = new Seen();
 const stage = createGlobe({ surface: surface(seen), place: (small) => (small ? { fov: 50, x: 0, y: innerHeight * 0.2 } : { fov: 32, x: -170, y: 0 }) });
 const { believed, camera, controls, label, project } = stage, look = stage.globe.material.uniforms;
-sky(stage.scene);
+const tint = sky(stage.scene, look);
 at(35, 20, 4.2, camera.position);
 
 async function get(path) {
@@ -34,9 +34,19 @@ let captains = null;
 /** The recorded AI captains and chart rooms. Asked for early, and again if that failed. */
 const expedition = () => (captains ??= get('data/four-harbours.json').then((r) => r.json()).catch((error) => { captains = null; throw error; }));
 
+// a start somewhere unknown gets a sky of its own, never the same one twice running
+const skyOf = (seed) => 1 + seed % (SKIES.length - 1);
+function newSeed() {
+  let last = null, seed;
+  try { last = Number(localStorage.getItem(LAST_SKY)); } catch { /* private window */ }
+  do seed = crypto.getRandomValues(new Uint32Array(1))[0]; while (skyOf(seed) === last);
+  return seed;
+}
+
 // game holds what a voyage needs to be sailed again: the same seed and orders give the same voyage
-let game = { harbour: null, ship: SHIPS[0], seed: crypto.getRandomValues(new Uint32Array(1))[0], orders: [], moved: 0, names: {}, asked: false };
-let world = null, ship = null, drawn = null, inks = [], time = 0, sailing = null, aim = null, ghost = null, course = 0;
+let game = { harbour: null, ship: SHIPS[0], seed: newSeed(), orders: [], moved: 0, names: {}, asked: false };
+let world = null, ship = null, drawn = null, inks = [], time = 0, sailing = null, aim = null, ghost = null, course = 0, sky0 = SKIES[0];
+const unknown = () => game.harbour === UNKNOWN;
 const end = { home: false, show: 'reckoned', reveal: false, others: false };
 
 function store() {
@@ -46,7 +56,9 @@ function stored() {
   try {
     const g = JSON.parse(localStorage.getItem(SAVE)), real = (x) => typeof x === 'number' && Math.abs(x) <= 360;
     const order = (o) => real(o.shift) && o.days === DAYS && (o.action === 'steer' ? real(o.heading) : o.action === 'follow' && ['port', 'starboard'].includes(o.side));
-    return world.ports[g.harbour] && SHIPS.includes(g.ship) && Number.isInteger(g.seed) && real(g.moved) && g.names && g.orders.length <= ORDERS && g.orders.every(order) ? g : null;
+    return (g.harbour === UNKNOWN || Object.hasOwn(world.ports, g.harbour)) && SHIPS.includes(g.ship) && Number.isInteger(g.seed) && real(g.moved) && Array.isArray(g.orders) && g.orders.length <= ORDERS && g.orders.every(order)
+      ? { harbour: g.harbour, ship: g.ship, seed: g.seed >>> 0, orders: g.orders, moved: g.moved, asked: g.asked === true,
+        names: Object.fromEntries(Object.entries(g.names ?? {}).filter(([, name]) => NAMES.includes(name))) } : null;
   } catch { return null; }
 }
 
@@ -106,24 +118,27 @@ function drawAim(heading) {
 
 /** What the crew can do from here: follow the shore either way, or cross open water. */
 function choices() {
-  const out = [];
-  const open = (heading) => [-15, 0, 15].every((off) => {  // room to either side, since currents push the ship about
-    let spot = [ship.lat, ship.lon];
-    for (let km = 0; km < 104; km += 8) { spot = step(...spot, heading + off, 8); if (!world.isSea(...spot)) return false; }
-    return true;
-  });
-  if (ship.canFollow) {
-    const kept = game.orders.at(-1)?.side;  // with the shore on the same side as before, the ship goes on
-    const [, i] = ship.nearest(), land = bearing(ship.lat, ship.lon, world.coastLat[i], world.coastLon[i]);
-    for (const [hand, turn] of [['port', 90], ['starboard', -90]]) {
-      const slot = toward(land + turn);
-      out.push({ slot, heading: land + turn, shore: true, on: kept === hand,
-        text: `${!kept ? 'Follow the shore' : kept === hand ? 'Keep on along the shore,' : 'Turn back along the shore,'} ${WINDS[slot]}`, order: { action: 'follow', side: hand } });
-    }
+  const out = [], kept = ship.edge?.hour === ship.hour ? game.orders.at(-1)?.side : null;
+  for (const hand of ['port', 'starboard']) {
+    const heading = ship.setsOut(hand);
+    if (heading === null) continue;
+    const slot = toward(heading), other = out.find((o) => o.slot === slot);  // both ways can start alike, deep in a bay
+    out.push({ slot: other ? toward(heading + 45) : slot, heading, shore: true, on: kept === hand,
+      text: `${!kept ? 'Follow the shore' : kept === hand ? 'Keep on along the shore,' : 'Turn back along the shore,'} ${WINDS[slot]}`, order: { action: 'follow', side: hand } });
   }
   out.sort((a, b) => b.on - a.on);
-  WINDS.forEach((_, slot) => {
-    if (!open(slot * 45) || out.some((o) => o.slot === slot)) return;
+  const clear = (heading) => {  // the ship may not close on a shore nearer than 20 km
+    let spot = [ship.lat, ship.lon], [near] = world.nearestCoast(...spot);
+    for (let km = 0; km < 104; km += 8) {
+      spot = step(...spot, heading, 8);
+      const [off] = world.nearestCoast(...spot);
+      if (!world.isSea(...spot) || (off < 21 && off < near)) return false;
+      near = off;
+    }
+    return true;
+  };
+  WINDS.forEach((_, slot) => {  // room to either side, since currents push the ship about
+    if (out.some((o) => o.slot === slot) || ![-15, 0, 15].every((off) => clear(slot * 45 + off))) return;
     out.push({ slot, heading: slot * 45, text: `Sail ${WINDS[slot]} across open water`, order: { action: 'steer', heading: slot * 45, stop: true } });
   });
   return out;
@@ -178,7 +193,7 @@ function follow() {
 
 function sail(o) {
   if (sailing || end.home || game.orders.length >= ORDERS) return;
-  const from = ship.hour, keys = Boolean(document.activeElement?.matches('#sea :focus-visible, #ring :focus-visible')), given = { ...o.order, days: DAYS, shift: game.moved };
+  const from = ship.hour, given = { ...o.order, days: DAYS, shift: game.moved };
   const result = ship.execute({ ...given, shift: 0 });  // the move was made when the captain chose it
   game.orders.push(given);
   game.moved = 0;
@@ -188,22 +203,21 @@ function sail(o) {
   flag(result);
   course = o.heading;
   dragged = false;
-  sailing = { from, to: ship.hour, result, keys, t: 0, takes: still ? 0 : 0.5 + (ship.hour - from) / DAY * 0.5 };
+  sailing = { from, to: ship.hour, result, t: 0, takes: still ? 0 : 0.5 + (ship.hour - from) / DAY * 0.5 };
   $('sea').classList.add('under-way');
   for (const b of document.querySelectorAll('#sea button')) b.disabled = true;
   $('headline').textContent = 'Under way';
   $('report').textContent = '';
 }
 function arrive() {
-  const { result, keys } = sailing;
+  const { result } = sailing;
   sailing = null;
   time = ship.hour;
   for (const b of document.querySelectorAll('#sea button')) b.disabled = false;
   $('sea').classList.remove('under-way');
-  if (game.orders.length >= ORDERS) { goHome().then(() => { if (keys) $('really')?.focus(); }); return; }
+  if (game.orders.length >= ORDERS) { goHome(); return; }
   showSea(result);
   $('panel').scrollTo({ top: 0 });
-  if (keys) (document.querySelector('#shore button') ?? document.querySelector('#ring button'))?.focus();  // the button that was pressed is gone
 }
 
 // the panel
@@ -231,7 +245,7 @@ function showSea(result) {
   if (result?.sightings.some((s) => /strange flags/.test(s.note ?? ''))) parts.push('You passed a harbour town under strange flags.');
   $('headline').textContent = !result ? `The ${game.ship} is ready` : { land: 'New land', blocked: 'Shoals ahead', 'hemmed in': 'Boxed in' }[result.ended]
     ?? (left === 1 ? 'One order left' : 'Where next?');
-  $('report').textContent = result ? parts.join(' ') : `You lie off ${game.harbour}. Each tap is one order, up to six days of sailing. You have twelve.`;
+  $('report').textContent = result ? parts.join(' ') : `${unknown() ? `You lie off a shore nobody has named, under ${sky0.words}.` : `You lie off ${game.harbour}.`} Each tap is one order, up to six days of sailing. You have twelve.`;
   numbers();
   advise(result);
   suggest(result, land);
@@ -254,8 +268,9 @@ function move(by) {
   numbers();
   turnTo(...here(), camera.position.length());
 }
-for (const b of document.querySelectorAll('[data-move]')) b.addEventListener('click', () => { move(Number(b.dataset.move)); $('advice').replaceChildren(); ghost = null; });
+for (const b of document.querySelectorAll('[data-move]')) b.addEventListener('click', () => { move(Number(b.dataset.move)); advise(latest); });
 
+let latest = null;
 function card(text, choice, act, small) {
   const box = el('div', 'card'), b = el('button', '', choice);
   b.type = 'button';
@@ -266,20 +281,21 @@ function card(text, choice, act, small) {
 }
 /** Offer what could mend the guess: the home harbour, or the moon as the harbour's chart room reads it. */
 async function advise(result) {
+  latest = result;
   $('advice').replaceChildren();
   ghost = null;
-  const home = result?.sightings.findLast((s) => /own harbour/.test(s.note ?? ''));
-  if (home && Math.abs(home.ship_east) >= 0.3) {
-    card(`You saw your own harbour, which lies at 0°. You thought you were ${degrees(home.ship_east)} of it.`, 'Set my guess right', (box) => {
-      move(-home.ship_east);
+  const home = result?.sightings.findLast((s) => /own harbour/.test(s.note ?? '')), off = home && home.ship_east - home.shift + ship.shift;
+  if (home && Math.abs(off) >= 0.3) {
+    card(`${unknown() ? 'You are back where you set out' : 'You saw your own harbour'}, which lies at 0°. You thought you were ${degrees(off)} of it.`, 'Set my guess right', (box) => {
+      move(-off);
       box.replaceChildren(el('p', '', 'Done. From here on you draw from the right place.'));
     });
     return;
   }
-  const reading = ship.sightings.findLast((s) => s.moon)?.moon, orders = game.orders.length;
-  if (!reading || ship.hour - reading.hour > 3 * DAY) return;
+  const reading = ship.lastMoon, orders = game.orders.length;
+  if (!reading || ship.hour - reading.hour > 1.5 * DAY) return;
   if (!game.asked) {
-    card(`The chart room at ${game.harbour} thinks the swift moon can tell you how far east you are.`, 'Ask about the moon', () => { game.asked = true; store(); advise(result); },
+    card(`${unknown() ? 'The AI chart rooms all think' : `The chart room at ${game.harbour} thinks`} the swift moon can tell you how far east you are.`, 'Ask about the moon', () => { game.asked = true; store(); advise(result); },
       'This is help. The AI captains did not have it.');
     return;
   }
@@ -295,9 +311,16 @@ async function advise(result) {
     move(by);
     ghost = null;
     box.replaceChildren(el('p', '', 'Done. From here on you draw from there.'));
-  }, `At ${game.harbour} it stands highest every ${Math.floor(table.period / 60)} h ${(table.period % 60).toFixed(1)} min. Farther east it comes later, ${table.per_deg.toFixed(1)} minutes for each degree.`);
+  }, `${unknown() ? 'Where you set out,' : `At ${game.harbour}`} it stands highest every ${Math.floor(table.period / 60)} h ${(table.period % 60).toFixed(1)} min. Farther east it comes later, ${table.per_deg.toFixed(1)} minutes for each degree.`);
 }
-const moonTable = () => expedition().then((run) => run.rooms[game.harbour].rulings.at(-1).moon).catch(() => null);
+/** The harbour's own table. Somewhere unknown has none, so take the middle of all four: every ship sails at the same point in the moon's round. */
+function tableFrom(run) {
+  if (!unknown()) return run.rooms[game.harbour].rulings.at(-1).moon;
+  const tables = Object.values(run.rooms).map((room) => room.rulings.at(-1).moon);
+  const middle = (list) => { const s = list.sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
+  return { per_deg: middle(tables.map((t) => t.per_deg)), start: middle(tables.map((t) => mod(t.start, t.period))), period: middle(tables.map((t) => t.period)) };
+}
+const moonTable = () => expedition().then(tableFrom).catch(() => null);
 
 /** Three names to pick from, where there is something worth naming. */
 function suggest(result, land) {
@@ -324,17 +347,22 @@ for (const name of SHIPS) {
   $('ships').append(b);
 }
 function begin() {
+  if (unknown()) {
+    world.ports[UNKNOWN] = landfall(world, game.seed);
+    sky0 = SKIES[skyOf(game.seed)];
+    try { localStorage.setItem(LAST_SKY, skyOf(game.seed)); } catch { /* private window */ }
+  }
   const [lat, lon] = world.ports[game.harbour];
   look.uGrid.value = lon;  // each harbour measures east from itself, so the grid does too
   look.uHome.value = 1;
-  label('port', game.harbour, () => [lat, lon], () => sailing || end.home || Math.hypot(ship.starLat - lat, ship.east) > 5, 0);
+  label('port', unknown() ? 'You set out here' : game.harbour, () => [lat, lon], () => sailing || end.home || Math.hypot(ship.starLat - lat, ship.east) > 5, 0);
   ship = new Voyage(world, game.harbour, game.ship[0], luck(game.seed));
   let result = null;
   for (const o of game.orders) { result = ship.execute(o); course = o.heading ?? course; }
   if (game.moved) ship.move(game.moved);
   redraw();
   flag({ sightings: ship.sightings });
-  for (const s of ship.sightings) if (NAMES.includes(game.names[s.id])) labelSighting(s, game.names[s.id]);
+  for (const s of ship.sightings) if (game.names[s.id]) labelSighting(s, game.names[s.id]);
   time = ship.hour + 24;  // the fog off the harbour has had time to clear
   $('choose').hidden = true;
   turnTo(...here());
@@ -354,7 +382,7 @@ async function goHome() {
     box.append(el('p', '', 'The AI captains’ charts did not load. Your voyage is saved. Reload the page to see how you did.'));
     return;
   }
-  const fixed = correct(ship, run.rooms[game.harbour].rulings.at(-1).moon);
+  const fixed = correct(ship, tableFrom(run));
   drawn = { ...drawn, corrections: [fixed, fixed, fixed] };
   redraw();
   const first = run.voyages.filter((v) => v.number === 1);
@@ -385,15 +413,16 @@ async function goHome() {
     tr.style.setProperty('--c', x.c);
     return tr;
   }));
-  rivals.append(t, el('p', 'soft', `The others are AI captains on their first voyages, with twelve orders each and the same instruments.${game.asked ? ' They had no help with the moon. You did.' : ''}`));
-  sec(`What ${game.harbour} makes of your log`).append(el('p', '', `The chart room at ${game.harbour} is run by Claude. From its own ships’ logs, and with strong hints, it worked out how the swift moon tells how far east you are. By its moon table, ${number(charted.right)} km of your coast lands in the right place.`));
+  rivals.append(t, el('p', 'soft', `The others are AI captains on their first voyages, with twelve orders each and the same instruments, but your ship has a better pilot: theirs could get caught in bays.${unknown() ? ' They set out from the four harbours, so their coasts were not yours.' : ''}${game.asked ? ' They had no help with the moon. You did.' : ''}`));
+  if (unknown()) sec('What the moon makes of your log').append(el('p', '', `Claude runs the chart rooms at the four harbours. From their own ships’ logs, and with strong hints, they worked out how the swift moon tells how far east you are. By the middle of their four moon tables, ${number(charted.right)} km of your coast lands in the right place.`));
+  else sec(`What ${game.harbour} makes of your log`).append(el('p', '', `The chart room at ${game.harbour} is run by Claude. From its own ships’ logs, and with strong hints, it worked out how the swift moon tells how far east you are. By its moon table, ${number(charted.right)} km of your coast lands in the right place.`));
   const again = sec('Another voyage'), b = el('button', 'main', 'Sail again'), link = el('p', 'soft'), a = el('a', '', 'Watch the AI captains’ whole expedition');
   b.addEventListener('click', () => { try { localStorage.removeItem(SAVE); } catch { /* nothing was saved */ } location.reload(); });
   a.href = 'index.html';
   link.append(a);
   again.append(b, link);
 
-  document.querySelector('[data-show="charted"]').textContent = `${game.harbour}’s chart`;
+  document.querySelector('[data-show="charted"]').textContent = unknown() ? 'By the moon' : `${game.harbour}’s chart`;
   $('controls').hidden = false;
   $('panel').scrollTo({ top: 0 });
   const middle = at(0, 0, 0);
@@ -410,7 +439,9 @@ function showEnd(change) {
   if (change.reveal) {
     $('truth').hidden = false;
     $('really')?.remove();
+    const [lat, lon] = world.ports[game.harbour], half = Math.round(lon) % 360;
     $('truth').replaceChildren(el('h2', '', 'You were on Mars'),
+      ...(unknown() ? [el('p', '', `You set out from ${Math.round(lat)}° north, ${half > 180 ? `${360 - half}° west` : `${half}° east`} on the real map.`)] : []),
       el('p', '', 'The land is the real surface of Mars, measured from orbit. The sea is filled to a shoreline that some scientists see there and others dispute. The swift moon is Phobos. The currents, the winds, the fog and your ship are invented.'),
       el('p', 'soft', `Every distance your crew told you was ${world.told} times the real one, so that the size of the world would not give it away. The scores are in real kilometers.`));
   }
@@ -419,13 +450,24 @@ for (const b of document.querySelectorAll('[data-show]')) b.addEventListener('cl
 $('others').addEventListener('click', () => showEnd({ others: !end.others }));
 $('reveal').addEventListener('click', () => showEnd({ reveal: !end.reveal }));
 
+// a button that was pressed from the keyboard is often gone afterwards: go on from the next one that makes sense
+
+let keys = false;
+addEventListener('keydown', () => { keys = true; }, true);
+addEventListener('pointerdown', () => { keys = false; }, true);
+function keepFocus() {
+  if (!keys || sailing || !ship || document.activeElement !== document.body || !document.hasFocus()) return;
+  (end.home ? $('really') ?? document.querySelector('#controls [aria-pressed="true"]') : document.querySelector('#shore button') ?? document.querySelector('#ring button'))?.focus();
+}
+
 // every frame
 
 let last = performance.now(), fogAt = '0 0';
 function frame(nowMs) {
   const dt = Math.min(Math.max(nowMs - last, 0) / 1000, 0.1);
   last = nowMs;
-  if (!still) look.uClock.value += dt;
+  if (!still) look.uClock.value += dt * sky0.pace;
+  tint(sky0, still ? 1 : 1 - Math.exp(-dt * 1.6));
   if (sailing) {
     sailing.t += dt;
     const done = sailing.takes ? Math.min(sailing.t / sailing.takes, 1) : 1;
@@ -436,7 +478,7 @@ function frame(nowMs) {
     if (gaze) gaze.to = at(...now);
     else if (!dragged && done < 1) turnTo(...now, camera.position.length() > 3 ? NEAR : camera.position.length());
     if (done === 1) arrive();
-  } else if (ship) time += dt * 12;  // let the last of the fog clear
+  } else if (ship) time = still ? ship.hour + 24 : time + dt * 12;  // let the last of the fog clear
   if (gaze) {
     const far = camera.position.length(), k = 1 - Math.exp(-dt * 3), to = far + (gaze.distance - far) * k;
     camera.position.normalize().lerp(gaze.to, k).normalize().multiplyScalar(to);
@@ -448,6 +490,7 @@ function frame(nowMs) {
   const chart = `${stage.eased.charted.toFixed(2)} ${stage.eased.truth.toFixed(2)}`;
   if (ship && end.home && chart !== fogAt) { fogAt = chart; clearFog(); }  // the land slides with the chart
   follow();
+  keepFocus();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -464,9 +507,14 @@ for (const [port, [lat]] of Object.entries(world.ports)) {
   const b = el('button', '', port);
   b.type = 'button';
   b.append(el('span', '', `${Math.round(lat)}° north`));
-  b.addEventListener('click', () => { game.harbour = port; store(); begin(); });
+  b.addEventListener('click', () => { game.harbour = port; begin(); });  // nothing is saved over until the first order
   $('harbours').append(b);
 }
+const lost = el('button', 'unknown', UNKNOWN);
+lost.type = 'button';
+lost.append(el('span', '', 'A new shore under a new sky, every time'));
+lost.addEventListener('click', () => { game.harbour = UNKNOWN; begin(); });
+$('harbours').append(lost);
 const before = stored();
 if (before?.orders.length) {
   $('resume').hidden = false;

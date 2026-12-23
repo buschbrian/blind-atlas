@@ -16,12 +16,13 @@ button:hover { background: rgba(150, 195, 210, 0.22); }
 #harbours { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
 #harbours button { text-align: left; min-height: 58px; font-size: 16px; font-weight: 650; }
 #harbours span { display: block; font-size: 13px; font-weight: 400; color: #b4c2ca; }
+#harbours .unknown { grid-column: 1 / -1; border-color: var(--gold); }
 #pips { display: flex; gap: 4px; margin: 0 0 14px; }
 #pips i { flex: 1; height: 5px; border-radius: 3px; background: rgba(160, 200, 215, 0.2); }
 #pips i.spent { background: #8fa3ad; }
 #pips i.now { background: var(--gold); }
 #shore { display: grid; gap: 8px; margin-bottom: 10px; }
-#shore button { display: flex; align-items: center; gap: 12px; text-align: left; font-size: 15px; min-height: 48px; }
+#shore button { display: flex; align-items: center; gap: 12px; text-align: left; font-size: 14px; min-height: 48px; padding: 8px 12px; white-space: normal; }
 #shore svg { width: 22px; height: 22px; fill: var(--gold); flex: none; }
 .card { border: 1px solid rgba(255, 197, 107, 0.45); border-radius: 11px; padding: 12px 14px; margin: 0 0 12px; background: rgba(255, 197, 107, 0.07); }
 .card button { white-space: normal; }
@@ -67,7 +68,7 @@ summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 #controls button[aria-pressed="true"], .chips button[aria-pressed="true"] { background: #eaf6fa; color: #0a1118; border-color: #eaf6fa; }
 @media (max-width: 760px) {
   #panel { inset: auto 8px 8px 8px; width: auto; height: auto; max-height: 46%; padding: 14px 16px; }
-  #panel:has(#choose:not([hidden])) { max-height: 62%; }
+  #panel:has(#choose:not([hidden])) { max-height: 70%; }
   #ships { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; }
   #controls { left: 8px; }
 }

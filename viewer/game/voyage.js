@@ -1,5 +1,6 @@
 // One ship, as in sim/voyage.py, and the clerk's correction from a moon table, as in sim/chartroom.py.
 
+import { ahead, findEdge } from './pilot.js';
 import { bearing, KM_PER_DEG, kmBetween, mod, R_KM, round, step, wrap } from './world.js';
 
 export const DAY = 24;
@@ -22,9 +23,28 @@ export function luck(seed) {
   return { random, normal: (mean, sd) => mean + sd * Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random()) };
 }
 
+/** A place to set out from, off some stretch of the long coast: open water near, and no harbour in reach. */
+export function landfall(world, seed) {
+  const dice = luck(seed ^ 0x2545f491), count = new Map();
+  for (const line of world.coastLine) count.set(line, (count.get(line) ?? 0) + 1);
+  const long = [...count].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  const clear = (lat, lon, heading) => {
+    for (let km = 0; km < 240; km += 12) { [lat, lon] = step(lat, lon, heading, 12); if (!world.isSea(lat, lon)) return false; }
+    return true;
+  };
+  for (;;) {
+    const i = Math.floor(dice.random() * world.coastLat.length), side = dice.random() < 0.5 ? 90 : -90;
+    if (world.coastLine[i] !== long || world.coastLat[i] > 62) continue;  // farther north the swift moon barely rises
+    const [lat, lon] = step(world.coastLat[i], world.coastLon[i], world.coastTrend[i] + side, OFFING_KM), [km] = world.nearestCoast(lat, lon);
+    if (!world.isSea(lat, lon) || km < 24 || km > 36) continue;
+    if (Object.values(world.ports).some(([a, b]) => kmBetween(lat, lon, a, b) < 400)) continue;
+    if ([0, 45, 90, 135, 180, 225, 270, 315].filter((h) => clear(lat, lon, h)).length >= 2) return [lat, lon];
+  }
+}
+
 export class Voyage {
   constructor(world, port, letter, rng) {
-    Object.assign(this, { world, port, letter, rng, east: 0, trueEast: 0, shift: 0, hour: 0, latError: 0, moon: null });
+    Object.assign(this, { world, port, letter, rng, east: 0, trueEast: 0, shift: 0, hour: 0, latError: 0, moon: null, lastMoon: null, edge: null });
     [this.lat, this.lon] = world.ports[port];
     [this.portLat, this.portLon] = world.ports[port];
     Object.assign(this, { sightings: [], shifts: [], track: [], seen: [], seenAt: new Map(), harbourAt: {} });
@@ -73,6 +93,7 @@ export class Voyage {
       const two = (n) => String(n).padStart(2, '0');
       this.moon = { clock: `day ${Math.floor(minutes / 1440)} ${two(Math.floor(m / 60))}h${two(m % 60)}`, minutes, hour: this.hour,
         ship_east: round(this.east, 2), shift: this.shift };
+      this.lastMoon = this.moon;  // the last clear look at it, whatever the clouds do later
     }
   }
 
@@ -145,7 +166,8 @@ export class Voyage {
   execute(order) {
     if (order.shift) this.move(order.shift);
     const first = this.sightings.length, until = this.hour + Math.trunc(order.days * DAY);
-    const ended = order.action === 'follow' ? this.follow(order.side, until) : this.steer(order.heading, until, order.stop);
+    const ended = order.action === 'follow' ? this.follow(order.side, until) : order.action === 'hug' ? this.hug(order.side, until)
+      : this.steer(order.heading, until, order.stop);
     if (this.sightings.length === first || this.sightings.at(-1).day !== round(this.hour / DAY, 1)) this.sight();
     return { ended, sightings: this.sightings.slice(first) };
   }
@@ -173,7 +195,36 @@ export class Voyage {
     return 'time';
   }
 
+  /** The edge of the open water by the ship. A ship that has not sailed since it followed a shore is still on that one. */
+  get shore() { return this.edge?.hour === this.hour ? this.edge : this.canFollow ? findEdge(this.world, this.lat, this.lon) : null; }
+
+  /** The way the ship would set out along the shore, or null. */
+  setsOut(side) {
+    const edge = this.shore, to = edge && ahead(this.world, this.lat, this.lon, edge, side === 'port' ? 1 : -1, 60);
+    return to && bearing(this.lat, this.lon, ...to.spot);
+  }
+
+  /** Follow the shore as a pilot would, along the edge of the water that is wide enough to sail. */
   follow(side, until) {
+    if (!this.canFollow) return 'no coast';
+    const hand = side === 'port' ? 1 : -1;
+    let edge = this.shore, last = this.hour;
+    while (this.hour < until) {
+      const to = edge && ahead(this.world, this.lat, this.lon, edge, hand, 22);
+      if (!to) return this.hug(side, until);
+      edge = to.edge;
+      const heading = bearing(this.lat, this.lon, ...to.spot);
+      let turn = 0;
+      while (turn <= 180 && !this.advance(heading + turn) && !this.advance(heading - turn)) turn += 20;
+      if (turn > 180) this.hour += 1;
+      last = this.daily(last);
+    }
+    this.edge = { ...edge, hour: this.hour };
+    return 'time';
+  }
+
+  /** Keep the nearest land on one side, as the AI captains' ships do in sim/voyage.py. It can be caught between two shores. */
+  hug(side, until) {
     if (!this.canFollow) return 'no coast';
     const hand = side === 'port' ? 1 : -1;
     let last = this.hour, stuck = 0;

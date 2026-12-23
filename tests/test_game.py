@@ -40,13 +40,13 @@ def test_the_packed_world_is_up_to_date(world):
 @pytest.mark.parametrize("port", ["Corrow", "Tamsin", "Ostrel", "Hask"])
 def test_the_browser_ship_sails_like_the_python_one(world, port, monkeypatch):
     monkeypatch.setattr(np.random, "default_rng", lambda seed=None: NoLuck())
-    game = [{"action": "follow", "side": "port", "days": 6, "shift": 0}] * 3
+    game = [{"action": "hug", "side": "port", "days": 6, "shift": 0}] * 3
     game += [{"action": "steer", "heading": h, "days": 5, "stop": h == 200, "shift": 1.5 if h == 200 else 0} for h in (90, 200, 310)]
-    game += [{"action": "follow", "side": "starboard", "days": 6, "shift": 0}] * 3
+    game += [{"action": "hug", "side": "starboard", "days": 6, "shift": 0}] * 3
     v, ended = Voyage(world, port, port, 1, (0,)), []
     for o in game:
         ended.append(v.execute({
-            "action": "follow_coast" if o["action"] == "follow" else "steer", "coast_side": o.get("side"), "heading": o.get("heading"),
+            "action": "follow_coast" if o["action"] == "hug" else "steer", "coast_side": o.get("side"), "heading": o.get("heading"),
             "days": o["days"], "stop_at_new_land": o.get("stop"), "correct_east_by": o["shift"]})["ended"])
     out = subprocess.run(["node", str(ROOT / "tests" / "sail.mjs")], input=json.dumps({"port": port, "orders": game, "moon": MOON}),
                          capture_output=True, text=True, check=True)
@@ -74,3 +74,18 @@ def test_the_browser_ship_sails_like_the_python_one(world, port, monkeypatch):
         assert tall[0] == pytest.approx(tall[1], abs=101) or max(tall) <= 400
     voyage = {"key": "x", "days": -(-v.hour // 24), "daily_lat": (a[:, 1] + a[:, 3])[::24].tolist(), "sightings": v.sightings}
     assert np.abs(adjust([voyage], [], MOON)["x"] - js["corrections"]).max() < 0.05
+
+
+def test_a_start_somewhere_unknown_is_a_place_to_sail_from(world):
+    out = subprocess.run(["node", str(ROOT / "tests" / "starts.mjs")], capture_output=True, text=True, check=True)
+    voyages = json.loads(out.stdout)
+    assert len({tuple(v["start"]) for v in voyages}) == len(voyages)
+    for v in voyages:
+        assert v["start"] == v["again"]
+        lat, lon = v["start"]
+        assert world.is_sea(lat, lon) and 0 < lat < 63
+        assert 20 < world.nearest_coast(lat, lon)[0] < 40
+    legs = [x for v in voyages for x in v["legs"]]
+    assert min(x["km"] for x in legs) > 60  # no ship is caught in a bay
+    assert np.median([x["off"] for x in legs]) < 15  # the button names the way the ship sets out
+    assert np.percentile([x["off"] for x in legs], 95) < 45

@@ -130,26 +130,34 @@ These are median east-west errors along the coast. Both runs use the same world 
 `viewer/play.html` lets a person take a ship. It runs in the browser with no server and no AI calls.
 
 ![A voyage in progress](pictures/game-at-sea.png)
+![A voyage from somewhere unknown, under a pink sky](pictures/game-unknown.jpg)
 
 - `sim/pack.py` packs the world into `viewer/data/world.bin`, 2.6 MB. `viewer/game/` is a copy of the ship in JavaScript.
   `tests/test_game.py` sails the same orders in Python and JavaScript, without luck, and fails if they part.
+- `viewer/game/pilot.js` is the one part that Python does not have. The AI captains' ships kept the nearest land on one
+  side and could be caught between two shores. The player's ship follows the edge of the water that is wide enough to
+  sail, so it passes narrow inlets and is not caught. That is an advantage, and the ending says so.
+- "Somewhere unknown" picks a start from the voyage's seed: off the long main coast, up to about 62 degrees north, with open
+  water near and no harbour within 400 km. The seed also picks one of six skies in `viewer/game/planet.js`, which change
+  the look and nothing else. Starts from a harbour keep one look.
 - There is nothing to type. A gold arrow follows the shore and a white one crosses open water. Every order runs for up to
   six days, and a ship on open water always stops at new land. The AI captains could also choose fewer days, any heading,
   or to sail past land. White arrows show only where the next 104 km are clear.
 - `viewer/game/planet.js` draws the planet. The fog clears where the crew believes the ship has been, and the land under it
   is the true map looked up through the crew's error. So land is drawn where the crew thinks it is, and slides to its true
-  place at the end. The plum land and teal sea hide that it is Mars until then.
-- The player sees a little more than the AI captains did. They were told of land up to 72 km away in eight directions.
-  The fog clears to about 100 km, all round.
-- Otherwise the player gets what the AI captains got: latitude, reckoned east, sightings, the moon's clock time, land in eight
-  directions, and distances that are 1.25 times the real ones.
+  place at the end. The invented colors hide that it is Mars until then.
+- The player gets a picture where the AI captains got words. They were told of land up to 72 km away in eight directions,
+  the depth and the way each coast ran. The player sees the fog clear to about 100 km all round. Both get latitude,
+  reckoned east, the moon's clock time, and distances that are 1.25 times the real ones.
 - The score is the length of coast drawn within 50 km, east or west, of its true place. Following one shore for twelve
-  orders draws as much coast as the best AI captain, so length alone would reward no judgment. On their first voyages,
-  by their own reckoning, the AI captains placed 34 to 4,119 km. Coast passed twice counts as it was last drawn, for
-  everyone.
+  orders draws 12,000 to 14,000 km from any harbour, about as much as the best AI captain, so length alone would reward
+  no judgment. On their first voyages, by their own reckoning, the AI captains placed 34 to 4,119 km. Coast passed twice
+  counts as it was last drawn, for everyone.
 - The moon is a puzzle. A player can ask for help, and gets the last moon table that the harbour's chart room worked out
-  in `four-harbours`. The ranking says when a player had that help, because the AI captains did not. It is strong help: one
-  test voyage that only kept on along the shore and trusted the moon each time placed 9,518 km.
+  in `four-harbours`. Somewhere unknown has no chart room, so there the table is the middle of all four, which works because
+  every ship sails at the same point in the moon's round. The ranking says when a player had that help, because the AI
+  captains did not. It is strong help, though not exact: the tables stay within about one degree, except Ostrel's, which
+  is about four degrees off by the last day.
 - A voyage is its harbour, its seed and its orders. The same three always give the same voyage in the same browser.
 - The true map is in the page, so a determined player can look at it.
 
