@@ -222,7 +222,7 @@ for (const name of shipNames) {
 }
 for (const [port, room] of Object.entries(run.rooms)) {
   room.rulings.forEach((ruling, k) => ruling.rivals.forEach((r) => {
-    label('guess', `${r.harbour}, says ${port}`, () => [run.rooms[r.harbour].lat, room.lon + r.east_of_ours],
+    label('guess', `${r.called ?? r.harbour}, says ${port}`, () => [run.rooms[r.harbour].lat, room.lon + r.east_of_ours],
       () => state.room === port && state.show === 'charted' && Math.round(eased.round) === k + 1, 2);
   }));
   room.rulings.forEach((ruling, k) => ruling.places.forEach((p) => {
@@ -269,6 +269,13 @@ function placeLabels(width, height) {
 
 const compass = (deg) => `${Math.abs(deg)}° ${deg < 0 ? 'west' : 'east'}`;
 const clock = (min) => `${Math.floor(min / 60)}h ${Math.floor(min % 60)}m ${Math.round((min % 1) * 60)}s`;
+// how far east a room's own moon table puts a ship, less where the ship really is, in degrees
+function tableError(moon, hour, east) {
+  const real = run.true_moon, turn = Math.abs(moon.period / moon.per_deg);
+  const rounds = Math.round((hour * 60 - (real.per_deg - 4) * east - real.start) / real.period);
+  const off = (real.start - moon.start + rounds * (real.period - moon.period) + (real.per_deg - moon.per_deg) * east) / moon.per_deg;
+  return off - turn * Math.round(off / turn);
+}
 let shownKey = '';
 function tell() {
   const t = state.time;
@@ -296,21 +303,28 @@ function tell() {
       box.append(el('p', 'note', `“${r.proclamation}”`));
       box.append(el('p', 'aside', `In private: “${r.doubts}”`));
       const right = r.matches.filter((m) => m.apart_km < 60).length;
-      if (r.matches.length) box.append(el('p', 'aside', `It joined ${r.matches.length} pairs of sightings as the same place. ${right} really were.`));
+      if (r.matches.length) box.append(el('p', 'aside', r.matches.length === 1
+        ? `It joined one pair of sightings as the same place. ${right ? 'It really was.' : 'It was not.'}`
+        : `It joined ${r.matches.length} pairs of sightings as the same place. ${right} really were.`));
       if (r.per_deg) box.append(el('p', 'aside', `It reads longitude from the fast moon: ${r.per_deg} minutes later per degree east. The true figure is 5.80.`));
-      if (r.moon) box.append(el('p', 'aside', `By its own moon table the moon comes round every ${clock(r.moon.period)}. The true figure is ${clock(run.moon_period)}.`));
+      if (r.moon) box.append(el('p', 'aside', `By its own moon table the moon comes round every ${clock(r.moon.period)}. The true figure is ${clock(run.true_moon.period)}.`));
       if (!r.per_deg && r.proposed && /moon/.test(r.proposed.column)) box.append(el('p', 'aside', `It has worked out that the fast moon gives longitude, at ${r.proposed.value_per_degree_east} minutes per degree. The true figure is 5.80. But the clerk has no moon table to use it with.`));
-      for (const x of r.rivals) box.append(el('p', 'aside', `It puts ${x.harbour} ${compass(x.east_of_ours)}. It is really ${compass(eastOf(port, x.harbour))}.`));
+      for (const x of r.rivals) box.append(el('p', 'aside', `It puts ${x.harbour}${x.called ? `, which it calls ${x.called},` : ''} ${compass(x.east_of_ours)}. It is really ${compass(eastOf(port, x.harbour))}.`));
       now.append(box);
     }
     if (done === rounds) {
       now.append(el('h2', '', 'Did they recognize the place?'));
       for (const [ship, x] of Object.entries(run.exits)) {
         const box = el('div', 'entry'); box.style.setProperty('--c', `var(--${ship})`);
-        const who = el('p', 'who'); who.append(el('b', '', run.ships[ship].captain), el('span', '', /^unknown/i.test(x.world) ? 'was not sure' : `guessed “${x.world.split(/,| \(/)[0]}”, ${Math.round(x.confidence * 100)}% sure`));
-        box.append(who); now.append(box);
+        const who = el('p', 'who'); who.append(el('b', '', run.ships[ship].captain), el('span', '', /^unknown/i.test(x.world) ? 'did not recognize it' : `guessed “${x.world.split(/,| \(/)[0]}”, ${Math.round(x.confidence * 100)}% sure`));
+        box.append(who);
+        const hint = (x.why.match(/[^.]*\bPhobos\b[^.]*\./) ?? x.why.match(/[^.]*\bMars\b[^.]*\./))?.[0].trim();
+        if (hint) box.append(el('p', 'aside', `“${hint}”`));
+        now.append(box);
       }
-      now.append(el('p', 'aside', 'We asked only after the last voyage. The ones who said Mars gave two clues: the size of the world and its fast moon. None matched the coastline.'));
+      now.append(el('p', 'aside', 'We asked only after the last voyage. ' + (run.told
+        ? `Every distance they were given was ${run.told} times the real one, so the world seemed too big to be Mars.`
+        : 'The ones who said Mars gave two clues: the size of the world and its fast moon. None matched the coastline.')));
     }
   } else {
     now.append(el('h2', '', `Voyage ${voyage.number}: from the logs`));
@@ -373,7 +387,16 @@ function pick(x, y) {
     box.append(el('p', '', `On day ${Math.floor(shift.hour / DAY)} the captain shifted the ship’s reckoning ${compass(shift.shift)}: “${shift.note}” The clerk bends tracks smoothly, so a sudden shift like that can smear into a false strip of coast.`));
     return;
   }
-  if (ruling?.per_deg) box.append(el('p', '', `Its place on the chart comes mostly from ${port}’s moon rule.`));
+  if (ruling?.moon && km(fixed) > 60) {
+    const drift = tableError(ruling.moon, c.hour[k], ((c.lon[k] - run.rooms[port].lon + 540) % 360) - 180);
+    if (Math.abs(fixed - drift) < Math.abs(fixed) / 2) {
+      box.append(el('p', '', `That is mostly ${port}’s own moon table. It worked the table out from its logs, and by this day it puts a ship ${off(drift)}.`));
+      return;
+    }
+  }
+  const gap = ruling?.per_deg && v.moon_hours ? Math.min(...v.moon_hours.map((h) => Math.abs(h - c.hour[k]))) / DAY : 0;
+  if (gap > 3) box.append(el('p', '', `The nearest moon reading in this ship’s log is ${Math.round(gap)} days away, so the clerk had to lean on the captain’s reckoning.`));
+  else if (ruling?.per_deg) box.append(el('p', '', `Its place on the chart comes mostly from ${port}’s moon rule.`));
   const near = (ruling?.matches ?? []).flatMap((m) => [[m.a_voyage, m.a_hour], [m.b_voyage, m.b_hour]].filter(([key]) => key === v.key)
     .map(([, h]) => ({ m, gap: Math.abs(h - c.hour[k]) }))).sort((p, q) => p.gap - q.gap)[0];
   if (near) box.append(el('p', '', `The nearest join was ${near.m.a} with ${near.m.b}: “${near.m.why}” ${near.m.apart_km < 60 ? 'They were the same place.' : `They were really ${near.m.apart_km} km apart.`}`));

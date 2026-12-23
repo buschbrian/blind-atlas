@@ -9,8 +9,8 @@ a decision somebody made.
 |---|---|---|
 | The true world: terrain, sea, currents, wind, moon | `sim/world.py` | Code. Never shown to an agent |
 | A ship: carries out orders, measures, drifts | `sim/voyage.py` | Code |
-| Captains: where to go, what to note, when to doubt | `sim/crew.py` | AI, four of them |
-| Chart rooms: which sightings are the same place, what to name, whom to believe | `sim/crew.py` | AI, two of them |
+| Captains: where to go, what to note, when to doubt | `sim/crew.py` | AI, eight of them |
+| Chart rooms: which sightings are the same place, what to name, whom to believe | `sim/crew.py` | AI, four of them |
 | The clerk: finds look-alikes, bends tracks to fit the ruling | `sim/chartroom.py` | Code |
 | The replay | `viewer/` | Code |
 
@@ -21,8 +21,10 @@ The agents make judgments and the code does all the arithmetic. No agent draws a
 - Agents are called through `claude -p` with no tools, so they cannot open a file or run code.
 - They run from a temporary folder with a neutral name, because an agent can see the name of its folder.
 - Reports hold only what a crew could measure. A test checks the fields.
-- No prompt names Mars, its moons or its places. A test checks the instructions and every recorded question. After the last voyage each captain is asked
-  whether they recognized the world.
+- No prompt names Mars, its moons or its places. A test checks the instructions and every recorded question. After the
+  last voyage each captain is asked whether they recognized the world.
+- Every length an agent reads is 1.25 times the real one, so a degree of latitude is 74 km. In the first two runs the true
+  59 km gave Mars away.
 
 ## What is real and what is invented
 
@@ -38,8 +40,13 @@ push the reckoning off by hundreds of kilometers in a voyage.
 
 Crews also write down when the fast moon stood highest by the ship's own sun clock. Phobos moves about 32.4 degrees an
 hour over the ground, so a ship farther east sees it later by 5.80 minutes of ship's time per degree. With a table of the
-moon for the home harbour, that gives longitude. Nobody tells the agents this. The pattern repeats every 111.8 degrees,
-and Phobos never rises poleward of about 70.4 degrees.
+moon for the home harbour, that gives longitude. The pattern repeats every 111.8 degrees, and Phobos never rises poleward
+of about 70.4 degrees.
+
+Nobody tells the agents this, and no harbour has a moon table. A chart room that wants one must work it out from its own
+ships' logs and give the clerk three numbers: minutes per degree east, the first time at the harbour, and how often it
+repeats. The clerk uses those numbers as given, right or wrong. The answer form does hint that a clock time could repeat,
+because it has a space for that.
 
 ## From ruling to chart
 
@@ -48,23 +55,49 @@ For each voyage the clerk solves for one correction to the reckoned east per day
 - the correction is zero on leaving harbour, and in sight of the home harbour the ship is known to be home;
 - it changes slowly, by about 14 km a day;
 - two sightings ruled to be one place must land together, more firmly the more confident the ruling;
-- if the room has a moon rule and a table, each moon reading pulls the ship to the longitude that the rule gives.
+- if the room has a complete moon rule, each moon reading pulls the ship to the longitude that the rule gives.
 
 A wrong join therefore bends the chart in earnest, and the viewer can show which join did it.
 
-Known limits:
+A captain can also shift the ship's reckoning in one order. The log records that, so the clerk takes the shift out before
+solving. In the first two runs he did not, and one shift of 12 degrees left a false strip of coast. Those runs also moved
+the log's date by a day when a ship passed 180 degrees from home. Dates now count straight on.
 
-**Sudden shifts.** The clerk assumes that the correction changes slowly. When a captain shifts the ship's reckoning by several
-degrees in one order, the clerk smears the jump over a few days, which can leave a false strip of coast. The shift is in
-the log, so the clerk could remove it first. Changing that would change later questions, so it needs a new run.
+## What the four-harbour run showed
 
-**The date line.** `sim/voyage.py` drops the log's date by a day when a ship is more than half way round the world from
-home. A real crew's date would not jump. In `first-light` the Brine crossed that line on voyage 3, and the Corrow chart
-room noticed: "add one day to the logged moon date (past 180 degrees)". The clerk now checks each date against the days
-since sailing. The jump itself is still in the logs, because removing it would change recorded questions. Fix it before
-the next new run.
+`four-harbours`: eight captains, four harbours, three voyages each, 308 answers. No harbour was given a moon table.
+
+| Harbour | Chart error after each ruling | Its moon's period | Its first moon at the harbour |
+|---|---|---|---|
+| Corrow | 40, 41, 41 km | 648.55 min | 5 min late |
+| Tamsin | 63, 16, 15 km | 648.6, then 648.5 min | 5 min late |
+| Ostrel | 82, 85, 84 km | 648.7 min | right |
+| Hask | 32, 14, 11 km | 648.65, then 648.58 min | 4 min early |
+
+The true period is 648.545 minutes. The captains' own reckoning was off by a median of 81 to 266 km after voyage 3.
+
+![The four charts together](pictures/four-harbours-charts.png)
+
+- All four rooms worked out the moon rule and made a table at their first ruling. Corrow and Ostrel wrote out the formula:
+  a day of 1,440 minutes plus the moon's period, divided by 360.
+- What error is left comes almost entirely from those tables. Without it, every chart would be within about 4 to 7 km.
+  Corrow's first moon is five minutes late, so its whole map sits about 40 km too far west. Ostrel's period is nine seconds
+  too long, so its error grows with each day at sea.
+- Tamsin and Hask trimmed their periods at ruling 2, after a ship had seen the same shore twice, and their errors fell.
+  Ostrel kept its figure for all three rulings, though it warned that "a small error grows to many degrees on long
+  voyages".
+- Before the first proclamations the rooms made up names for the foreign towns that their ships had passed, such as
+  Saffron Flags for Corrow. By the last ruling each room had placed all three rivals to within 2 degrees.
+- Of the 150 pairs of sightings joined in the last rulings, 142 were the same place.
+- No captain recognized the world, at 0.05 to 0.1 confidence. Six compared it with Mars and noted that the size did
+  not fit. Dace wrote that the moon "faintly suggests Phobos and a flooded Mars, but the scale argues against that".
+
+![The same charts over the real planet](pictures/four-harbours-revealed.png)
 
 ## What the first two runs showed
+
+These had four captains, two harbours, true lengths, and a moon table that the harbour was given. They replay at the tag
+`first-two-runs`.
 
 | Run | Moon table | Corrow's chart error after each ruling | Tamsin's |
 |---|---|---|---|
@@ -75,10 +108,10 @@ These are median east-west errors along the coast. Both runs use the same world 
 
 - In both runs, both chart rooms worked out the moon rule at their first ruling, at 5.8 minutes per degree. In
   `late-table` they had no table, so they inferred one from the ships' logs. By ruling 2 both had the moon's period to
-  within 10 seconds. The clerk could not use it, because this version lets him use only the harbour's own table.
+  within 10 seconds. The clerk could not use it, because that version let him use only the harbour's own table.
 - Joins were cautious and mostly right.
 - After the last voyage, six of the eight captain interviews named Mars, from the size of the world and its fast moon.
-  No log or ruling named it before that, and none matched the coastline. A later run should change the size of the world.
+  No log or ruling named it before that, and none matched the coastline.
 
 ## The record
 

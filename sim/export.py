@@ -12,7 +12,16 @@ from scipy import ndimage
 from .expedition import ROOMS, ROOT, SHIPS, Expedition, order_text
 from .fetch import PATH
 from .voyage import DAY_H
-from .world import KM_PER_DEG, MOON_PATTERN_MIN, SEA_LEVEL, TOLD, km_between
+from .world import (
+    KM_PER_DEG,
+    MINUTES_LATE_PER_DEG,
+    MOON_PATTERN_MIN,
+    MOON_START_MIN,
+    SEA_LEVEL,
+    TOLD,
+    km_between,
+    wrap,
+)
 
 OUT = ROOT / "viewer" / "data"
 PAUSE_H = 8 * DAY_H  # time on the shared clock for the chart rooms to rule
@@ -62,6 +71,22 @@ def segments(world, seen):
     return pairs
 
 
+def rivals_named(world, port, rivals):
+    """Say which real harbour each guess is about. Before the first proclamations a room has to make up the names."""
+    out = []
+    for x in rivals:
+        real = x["harbour"] if x["harbour"] in ROOMS else None
+        if not real:
+            off = {p: abs(float(wrap(world.ports[p][1] - world.ports[port][1] - x["east_of_ours"]))) for p in ROOMS if p != port}
+            real = min(off, key=off.get)
+            if off[real] > 30:
+                continue
+        if real != port:
+            called = None if x["harbour"] == real else x["harbour"].split(" (")[0]
+            out.append({"harbour": real, "called": called, "east_of_ours": x["east_of_ours"], "why": x["why"]})
+    return out
+
+
 def r(values, digits):
     return np.round(np.asarray(values, float), digits).tolist()
 
@@ -92,7 +117,7 @@ def main():
                       "segments": [k for pair in segments(w, seen) for k in pair]},
             "track": {"hour": track[:, 0].astype(int).tolist(), "lat": r(track[:, 1], 2), "lon": r(track[:, 2], 2),
                       "lat_err": r(track[:, 3], 2), "lon_err": r(track[:, 4], 2)},
-            "corrections": corrections,
+            "corrections": corrections, "moon_hours": sorted({s["moon"]["hour"] for s in v["sightings"] if s["moon"]}),
             "orders": [{"hour": g["start_h"], "text": order_text(g["order"]).split(" Note: ")[0],
                         "note": g["order"]["note"], "ended": g["ended"], "shift": g["order"]["correct_east_by"]} for g in v["legs"]],
         })
@@ -114,11 +139,13 @@ def main():
             out.append({"at": rulings_at[n - 1], "score": e.score(port, n), "matches": matches, "places": rule["places"],
                         "moon": rule["moon"], "proposed": ans["position_rule"],
                         "proclamation": ans["proclamation"], "doubts": ans["doubts"], "borrow": ans["borrow"],
-                        "rivals": [x for x in ans["rivals"] if x["harbour"] in ROOMS and x["harbour"] != port]})
+                        "rivals": rivals_named(w, port, ans["rivals"])})
         lat, lon = w.ports[port]
         rooms[port] = {"lat": lat, "lon": lon, "character": ROOMS[port], "rulings": out}
     data = {
-        "run": a.name, "shifts_undone": True, "told": TOLD, "moon_period": round(MOON_PATTERN_MIN, 2), "end": rulings_at[-1] + PAUSE_H // 2, "sea_share": round(w.sea_share, 3),
+        "run": a.name, "shifts_undone": True, "told": TOLD, "sea_share": round(w.sea_share, 3),
+        "true_moon": {"per_deg": round(MINUTES_LATE_PER_DEG, 4), "start": MOON_START_MIN, "period": round(MOON_PATTERN_MIN, 3)},
+        "end": rulings_at[-1] + PAUSE_H // 2,
         "ships": {s: {"captain": c, "port": port, "character": ch} for s, (c, port, ch) in SHIPS.items()},
         "rooms": rooms, "voyages": voyages, "exits": e.exits,
         "answers": len(e.ledger.entries), "list_price_usd": round(sum(x["list_price_usd"] for x in e.ledger.entries.values()), 2),
