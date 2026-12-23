@@ -1,10 +1,12 @@
+import json
+import re
 
 import numpy as np
 import pytest
 
 from sim import crew
-from sim.chartroom import adjust, charted_east, look_alikes, minutes_late
-from sim.expedition import COLUMNS, SHIPS, Expedition
+from sim.chartroom import adjust, charted_east, look_alikes, minutes_late, true_date
+from sim.expedition import COLUMNS, FIRST_ORDERS, ROOMS, ROOT, SHIPS, Expedition
 from sim.fetch import PATH
 from sim.voyage import HOME, Voyage
 from sim.world import (
@@ -74,18 +76,28 @@ def test_reports_hold_only_what_a_crew_could_measure(sailed):
     assert reports[-1]["to"]["reckoned_east"] == pytest.approx(true_east + error, abs=0.06)
 
 
-def test_prompts_do_not_name_the_world():
-    text = crew.NEW_MOON_TABLE + crew.NO_MOON_TABLE + crew.room_system("Corrow", "", ["Alder"]) + crew.captain_system("Alder", "Osk", "Corrow", "", 12)
-    for word in ("mars", "phobos", "mola", "utopia", "simulat", "flood"):
-        assert word not in text.lower()
+def test_no_question_names_the_world():
+    """Checks the instructions with the real characters and orders, and every question recorded so far."""
+    texts = [crew.NEW_MOON_TABLE, crew.NO_MOON_TABLE, *FIRST_ORDERS.values()]
+    texts += [crew.captain_system(ship, *who, 12) for ship, who in SHIPS.items()]
+    texts += [crew.room_system(port, character, list(SHIPS)) for port, character in ROOMS.items()]
+    for ledger in (ROOT / "runs").glob("*/ledger.jsonl"):
+        texts += [json.loads(line)["prompt"] for line in ledger.read_text().splitlines()]
+    names = re.compile(r"\b(mars|martian|phobos|deimos|mola|nasa|viking|zhurong|utopia|elysium|arcadia|acidalia|chryse|"
+                       r"alba|olympus|tharsis|vastitas|isidis|deuteronilus|simulat\w*|flooded)\b", re.IGNORECASE)
+    assert [m.group() for t in texts for m in names.finditer(t)] == []
 
 
-def fake(key, east, moon=None, lat=40.0, n=40, drift=0.25):
-    s = [{"id": f"{key}-{d}", "day": float(d), "hour": d * 24, "ship_east": round(east * d + drift * d, 3),
-          "coast_lat": lat, "coast_east": round(east * d + drift * d, 3), "coast_runs": "E-W", "high_ground": "about 900 m to the N",
-          "depth_m": 100, "moon": {"minutes": 372 + moon * east * d, "hour": d * 24, "ship_east": round(east * d + drift * d, 3)}
-          if moon else None} for d in range(1, n + 1)]
-    return {"key": key, "days": n, "daily_lat": [lat] * n, "sightings": s}
+def fake(key, east, moon=False, lat=40.0, n=40, drift=0.25):
+    """A ship that makes `east` degrees a day and reckons `drift` more."""
+    sightings = []
+    for d in range(1, n + 1):
+        reckoned = round((east + drift) * d, 3)
+        at = World.moon_crossings(d * 24 - 6, d * 24 + 6, east * d)
+        sightings.append({"id": f"{key}-{d}", "day": float(d), "hour": d * 24, "ship_east": reckoned, "coast_lat": lat,
+                          "coast_east": reckoned, "coast_runs": "E-W", "high_ground": "about 900 m to the N", "depth_m": 100,
+                          "moon": {"minutes": at * 60 + east * d * 4, "hour": at, "ship_east": reckoned} if moon and at else None})
+    return {"key": key, "days": n, "daily_lat": [lat] * n, "sightings": sightings}
 
 
 def test_a_true_match_pulls_the_track_back():
@@ -97,11 +109,26 @@ def test_a_true_match_pulls_the_track_back():
 
 
 def test_the_moon_rule_repairs_a_drifting_track_and_a_wrong_rule_ruins_it():
-    v = fake("A", 1.0, moon=MINUTES_LATE_PER_DEG)
+    v = fake("A", 1.0, moon=True)
     good = charted_east([v], adjust([v], [], MINUTES_LATE_PER_DEG))
     bad = charted_east([v], adjust([v], [], MINUTES_LATE_PER_DEG * 1.5))
     assert abs(good["A-40"] - 40) < 1
     assert abs(bad["A-40"] - 40) > 8
+
+
+def test_a_log_date_that_is_a_day_out_is_corrected():
+    late = 200 * MINUTES_LATE_PER_DEG
+    right = {"minutes": 372 + 648.545 * 60 + late, "ship_east": 190.0}
+    right["hour"] = (right["minutes"] - 200 * 4) / 60
+    for days in (-1, 0, 1):
+        assert true_date({**right, "minutes": right["minutes"] + 1440 * days}) == pytest.approx(right["minutes"])
+
+
+def test_replaying_an_unknown_run_writes_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr("sim.expedition.ROOT", tmp_path)
+    with pytest.raises(SystemExit):
+        Expedition("mistyped", offline=True)
+    assert not list(tmp_path.iterdir())
 
 
 def test_home_sighting_pins_the_track():

@@ -343,15 +343,15 @@ function pick(x, y) {
   if (!best.v) return;
   $('panel').scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
   const { v, k } = best, c = v.coast, port = run.ships[v.ship].port, done = Math.round(eased.round);
-  const cos = Math.cos(c.lat[k] * rad), km = (deg) => Math.round(Math.abs(deg) * KM_PER_DEG * cos), side = (deg) => (deg > 0 ? 'east' : 'west');
+  const cos = Math.cos(c.lat[k] * rad), km = (deg) => Math.round(Math.abs(deg) * KM_PER_DEG * cos), off = (deg) => (km(deg) < 1 ? 'in the right place' : `${km(deg)} km too far ${deg > 0 ? 'east' : 'west'}`);
   const raw = c.lon_err[k], fixed = raw + (done ? correction(v, c.hour[k])[done - 1] : 0);
   box.replaceChildren(el('h2', '', 'This stretch of coast'));
   box.append(el('p', '', `Seen by Captain ${run.ships[v.ship].captain} of the ${v.ship} on day ${Math.floor(c.hour[k] / DAY)} of voyage ${v.number}.`));
-  box.append(el('p', '', `The captain put it ${km(raw)} km too far ${side(raw)}.` + (done >= v.number ? ` ${port} charts it ${km(fixed)} km too far ${side(fixed)}.` : '')));
+  box.append(el('p', '', `The captain put it ${off(raw)}.` + (done >= v.number ? ` ${port} charts it ${off(fixed)}.` : '')));
   const ruling = done >= v.number ? run.rooms[port].rulings[done - 1] : null;
   const shift = v.orders.find((o) => o.shift && Math.abs(o.hour - c.hour[k]) < 4 * DAY);
   if (ruling && shift && km(fixed) > 60) {
-    box.append(el('p', '', `On day ${Math.floor(shift.hour / DAY)} the captain shifted the ship’s reckoning ${compass(shift.shift)}: “${shift.note}” The clerk bends tracks smoothly, so a sudden shift like that smears into a false strip of coast.`));
+    box.append(el('p', '', `On day ${Math.floor(shift.hour / DAY)} the captain shifted the ship’s reckoning ${compass(shift.shift)}: “${shift.note}” The clerk bends tracks smoothly, so a sudden shift like that can smear into a false strip of coast.`));
     return;
   }
   if (ruling?.moon_per_deg) box.append(el('p', '', `Its place on the chart comes mostly from ${port}’s moon rule.`));
@@ -373,6 +373,7 @@ function press(attr, value) {
 }
 function set(change) {
   Object.assign(state, change);
+  if (!('reveal' in change)) $('picked').hidden = true;
   press('room', state.room);
   press('show', state.show);
   $('reveal').setAttribute('aria-pressed', String(state.reveal));

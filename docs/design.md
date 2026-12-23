@@ -21,7 +21,7 @@ The agents make judgments and the code does all the arithmetic. No agent draws a
 - Agents are called through `claude -p` with no tools, so they cannot open a file or run code.
 - They run from a temporary folder with a neutral name, because an agent can see the name of its folder.
 - Reports hold only what a crew could measure. A test checks the fields.
-- No prompt names Mars, its moons or its places. A test checks that too. After the last voyage each captain is asked
+- No prompt names Mars, its moons or its places. A test checks the instructions and every recorded question. After the last voyage each captain is asked
   whether they recognized the world.
 
 ## What is real and what is invented
@@ -52,9 +52,17 @@ For each voyage the clerk solves for one correction to the reckoned east per day
 
 A wrong join therefore bends the chart in earnest, and the viewer can show which join did it.
 
-Known limit: the clerk assumes that the correction changes slowly. When a captain shifts the ship's reckoning by several
+Known limits:
+
+**Sudden shifts.** The clerk assumes that the correction changes slowly. When a captain shifts the ship's reckoning by several
 degrees in one order, the clerk smears the jump over a few days, which can leave a false strip of coast. The shift is in
 the log, so the clerk could remove it first. Changing that would change later questions, so it needs a new run.
+
+**The date line.** `sim/voyage.py` drops the log's date by a day when a ship is more than half way round the world from
+home. A real crew's date would not jump. In `first-light` the Brine crossed that line on voyage 3, and the Corrow chart
+room noticed: "add one day to the logged moon date (past 180 degrees)". The clerk now checks each date against the days
+since sailing. The jump itself is still in the logs, because removing it would change recorded questions. Fix it before
+the next new run.
 
 ## What the first two runs showed
 

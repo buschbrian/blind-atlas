@@ -69,6 +69,8 @@ def order_text(o):
 class Expedition:
     def __init__(self, name, offline=False, voyages=VOYAGES, orders=ORDERS, table_from=1):
         self.dir = ROOT / "runs" / name
+        if offline and not (self.dir / "ledger.jsonl").exists():
+            raise SystemExit(f"there is no recorded run named {name}")
         self.dir.mkdir(parents=True, exist_ok=True)
         config = self.dir / "config.json"
         if not config.exists():

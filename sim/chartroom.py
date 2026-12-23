@@ -23,6 +23,15 @@ def minutes_late(clock_minutes):
     return (clock_minutes - TABLE_START_MIN + half) % MOON_PATTERN_MIN - half
 
 
+def true_date(moon):
+    """Clock minutes at a moon crossing, with the log's date checked against the days since sailing.
+
+    A log can be a day out once a ship is more than half way round the world from home.
+    """
+    expected = moon["hour"] * 60 + moon["ship_east"] * 4
+    return moon["minutes"] + 1440 * round((expected - moon["minutes"]) / 1440)
+
+
 def look_alikes(voyages, charted, limit=30):
     """Pairs of sightings that could be one place, best first. Only measured values are compared."""
     rows = [(v, s) for v in voyages for s in v["sightings"]]
@@ -97,7 +106,7 @@ def adjust(voyages, matches, moon_per_deg=None):
                     row = weights(v, moon)
                     now = moon["ship_east"] + sum(w * x[k] for k, w in row)
                     turn = abs(MOON_PATTERN_MIN / moon_per_deg)
-                    fix = minutes_late(moon["minutes"]) / moon_per_deg
+                    fix = minutes_late(true_date(moon)) / moon_per_deg
                     fix += turn * round((now - fix) / turn)
                     rows.append((row, fix - moon["ship_east"], MOON_DEG))
         a = np.zeros((len(rows), total))
