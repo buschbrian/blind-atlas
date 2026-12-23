@@ -133,13 +133,23 @@ These are median east-west errors along the coast. Both runs use the same world 
 
 - `sim/pack.py` packs the world into `viewer/data/world.bin`, 2.6 MB. `viewer/game/` is a copy of the ship in JavaScript.
   `tests/test_game.py` sails the same orders in Python and JavaScript, without luck, and fails if they part.
-- The player gets what the AI captains got: latitude, reckoned east, sightings, the moon's clock time, land in eight
+- There is nothing to type. A gold arrow follows the shore and a white one crosses open water. Every order runs for up to
+  six days, and a ship on open water always stops at new land. The AI captains could also choose fewer days, any heading,
+  or to sail past land. White arrows show only where the next 104 km are clear.
+- `viewer/game/planet.js` draws the planet. The fog clears where the crew believes the ship has been, and the land under it
+  is the true map looked up through the crew's error. So land is drawn where the crew thinks it is, and slides to its true
+  place at the end. The plum land and teal sea hide that it is Mars until then.
+- The player sees a little more than the AI captains did. They were told of land up to 72 km away in eight directions.
+  The fog clears to about 100 km, all round.
+- Otherwise the player gets what the AI captains got: latitude, reckoned east, sightings, the moon's clock time, land in eight
   directions, and distances that are 1.25 times the real ones.
 - The score is the length of coast drawn within 50 km, east or west, of its true place. Following one shore for twelve
   orders draws as much coast as the best AI captain, so length alone would reward no judgment. On their first voyages,
-  by their own reckoning, the AI captains placed 34 to 4,119 km.
+  by their own reckoning, the AI captains placed 34 to 4,119 km. Coast passed twice counts as it was last drawn, for
+  everyone.
 - The moon is a puzzle. A player can ask for help, and gets the last moon table that the harbour's chart room worked out
-  in `four-harbours`. The ending says when a player had that help, because the AI captains did not.
+  in `four-harbours`. The ranking says when a player had that help, because the AI captains did not. It is strong help: one
+  test voyage that only kept on along the shore and trusted the moon each time placed 9,518 km.
 - A voyage is its harbour, its seed and its orders. The same three always give the same voyage in the same browser.
 - The true map is in the page, so a determined player can look at it.
 

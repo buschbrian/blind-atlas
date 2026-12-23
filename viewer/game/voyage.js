@@ -135,10 +135,15 @@ export class Voyage {
 
   get canFollow() { return this.nearest()[0] <= SURVEY_KM + 30; }
 
+  /** The captain moves the reckoning, in degrees east. */
+  move(degrees) {
+    this.shifts.push([this.hour, degrees]);
+    this.east += degrees;
+    this.shift += degrees;
+  }
+
   execute(order) {
-    if (order.shift) this.shifts.push([this.hour, order.shift]);
-    this.east += order.shift;
-    this.shift += order.shift;
+    if (order.shift) this.move(order.shift);
     const first = this.sightings.length, until = this.hour + Math.trunc(order.days * DAY);
     const ended = order.action === 'follow' ? this.follow(order.side, until) : this.steer(order.heading, until, order.stop);
     if (this.sightings.length === first || this.sightings.at(-1).day !== round(this.hour / DAY, 1)) this.sight();

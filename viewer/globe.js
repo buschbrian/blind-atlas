@@ -53,8 +53,9 @@ const inkFragment = `
     #include <colorspace_fragment>
   }`;
 
-/** primes: up to four {lon, ink}, the meridians that are drawn. place(small) gives {fov, x, y}, where the ball sits. */
-export function createGlobe({ primes, place }) {
+/** primes: up to four {lon, ink}, the meridians that are drawn. place(small) gives {fov, x, y}, where the ball sits.
+    surface(shared, truthMap): a material to use in place of the paper globe. */
+export function createGlobe({ primes = [], place, surface }) {
   let renderer, dirty = true;
   try {
     renderer = new THREE.WebGLRenderer({ canvas: $('globe'), antialias: true });
@@ -81,7 +82,7 @@ export function createGlobe({ primes, place }) {
   truthMap.colorSpace = THREE.SRGBColorSpace;
   truthMap.wrapS = THREE.RepeatWrapping;
   truthMap.anisotropy = 8;
-  const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 160, 100), new THREE.ShaderMaterial({
+  const paper = () => new THREE.ShaderMaterial({
     uniforms: {
       ...shared, map: { value: truthMap },
       uPrime: { value: new THREE.Vector4(...[0, 1, 2, 3].map((k) => primes[k]?.lon ?? 0)) },
@@ -112,7 +113,8 @@ export function createGlobe({ primes, place }) {
         gl_FragColor = vec4(col, 1.);
         #include <colorspace_fragment>
       }`,
-  }));
+  });
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 160, 100), surface ? surface(shared, truthMap) : paper());
   scene.add(globe);
 
   const inks = [];
@@ -168,7 +170,8 @@ export function createGlobe({ primes, place }) {
   }
 
   const v3 = new THREE.Vector3(), view = new THREE.Vector3();
-  function placeLabels(width, height) {
+  /** clear: [x, y, radius], a circle that labels are pushed out of. */
+  function placeLabels(width, height, clear) {
     const taken = [];
     view.copy(camera.position).normalize();
     const limb = 1 / camera.position.length();
@@ -183,11 +186,16 @@ export function createGlobe({ primes, place }) {
         show = v3.dot(view) > limb + 0.05;
         if (show) {
           v3.project(camera);
-          const x = Math.round((v3.x + 1) / 2 * width), y = Math.round((1 - v3.y) / 2 * height);
+          let x = Math.round((v3.x + 1) / 2 * width), y = Math.round((1 - v3.y) / 2 * height), west = false;
+          const [u, v] = clear ? [x - clear[0], y - clear[1]] : [0, 0], away = Math.hypot(u, v);
+          if (clear && away < clear[2]) {
+            const push = clear[2] / Math.max(away, 1);
+            x = Math.round(clear[0] + u * push); y = Math.round(clear[1] + v * push); west = u < 0;
+          }
           l.node.style.visibility = 'visible';
           l.w ||= l.node.offsetWidth;
           const edge = cx + Math.sqrt(Math.max(disc ** 2 - (y - cy) ** 2, 0)) - 6;
-          const left = x + 9 + l.w > edge ? x - 9 - l.w : x + 9;
+          const left = west || x + 9 + l.w > edge ? x - 9 - l.w : x + 9;
           const box = [left, y - 10, left + l.w, y + 9];
           show = !taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
           if (show) { taken.push(box); l.node.style.transform = `translate(${box[0]}px, ${box[1]}px)`; }
@@ -204,6 +212,14 @@ export function createGlobe({ primes, place }) {
     ray.setFromCamera(mouse, camera);
     return ray.intersectObject(globe)[0]?.point ?? null;
   }
+  /** Where a place on the ball lies on the screen, as [x, y, whether it faces us]. */
+  function project(lat, lon) {
+    at(lat, lon, 1.002, v3);
+    const front = v3.dot(camera.position) > 1;
+    v3.project(camera);
+    return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight, front];
+  }
+
   let down = null;
   function onClick(act) {
     renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
@@ -226,7 +242,7 @@ export function createGlobe({ primes, place }) {
   size();
 
   /** Move the eased values toward want, then draw if anything changed. shown maps an ink group to its opacity. */
-  function draw(dt, { want, time, shown, rooms, still }) {
+  function draw(dt, { want, time, shown, rooms, still, live, clear }) {
     for (const k of Object.keys(want)) {
       const gap = want[k] - eased[k];
       if (Math.abs(gap) > 0.0005) {
@@ -235,18 +251,18 @@ export function createGlobe({ primes, place }) {
       } else eased[k] = want[k];
     }
     controls.update();
-    if (!dirty) return;
+    if (!dirty && !live) return;
     dirty = false;
     shared.uRound.value = eased.round;
     shared.uCharted.value = eased.charted;
     shared.uTruth.value = eased.truth;
     shared.uReveal.value = eased.reveal;
     shared.uTime.value = time;
-    globe.material.uniforms.uRooms.value.fromArray(rooms());
+    if (rooms) globe.material.uniforms.uRooms.value.fromArray(rooms());
     for (const m of inks) m.material.uniforms.uShown.value = shown(m.userData.group);
     renderer.render(scene, camera);
-    placeLabels(innerWidth, innerHeight);
+    placeLabels(innerWidth, innerHeight, clear);
   }
 
-  return { camera, controls, eased, globe, ink, erase, believed, label, hit, onClick, draw, touch: () => { dirty = true; } };
+  return { scene, camera, controls, eased, globe, project, ink, erase, believed, label, hit, onClick, draw, touch: () => { dirty = true; } };
 }
