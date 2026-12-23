@@ -1,0 +1,19 @@
+[project]
+name = "blind-atlas"
+version = "0.1.0"
+description = "AI captains chart a flooded Mars without knowing where they are"
+requires-python = ">=3.14"
+dependencies = ["contourpy", "numpy", "pillow", "scipy"]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
