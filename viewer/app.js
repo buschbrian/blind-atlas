@@ -318,7 +318,8 @@ function tell() {
         const box = el('div', 'entry'); box.style.setProperty('--c', `var(--${ship})`);
         const who = el('p', 'who'); who.append(el('b', '', run.ships[ship].captain), el('span', '', /^unknown/i.test(x.world) ? 'did not recognize it' : `guessed “${x.world.split(/,| \(/)[0]}”, ${Math.round(x.confidence * 100)}% sure`));
         box.append(who);
-        const hint = (x.why.match(/[^.]*\bPhobos\b[^.]*\./) ?? x.why.match(/[^.]*\bMars\b[^.]*\./))?.[0].trim();
+        const says = x.why.split(/(?<=[.:!?])\s+(?=[A-Z])/);
+        const hint = says.find((s) => /\bPhobos\b/.test(s)) ?? says.find((s) => /\bMars\b/.test(s));
         if (hint) box.append(el('p', 'aside', `“${hint}”`));
         now.append(box);
       }
@@ -328,6 +329,7 @@ function tell() {
     }
   } else {
     now.append(el('h2', '', `Voyage ${voyage.number}: from the logs`));
+    if (run.told) now.append(el('p', 'aside', `Distances in the captains’ notes are ${run.told} times the real ones, to hide which world this is.`));
     for (const v of sailing.filter((s) => rooms.includes(run.ships[s.ship].port))) {
       const o = v.orders[orderAt(v)], box = el('div', 'entry');
       box.style.setProperty('--c', `var(--${v.ship})`);
@@ -387,12 +389,13 @@ function pick(x, y) {
     box.append(el('p', '', `On day ${Math.floor(shift.hour / DAY)} the captain shifted the ship’s reckoning ${compass(shift.shift)}: “${shift.note}” The clerk bends tracks smoothly, so a sudden shift like that can smear into a false strip of coast.`));
     return;
   }
-  if (ruling?.moon && km(fixed) > 60) {
+  if (ruling?.moon && km(fixed) > 20) {
     const drift = tableError(ruling.moon, c.hour[k], ((c.lon[k] - run.rooms[port].lon + 540) % 360) - 180);
     if (Math.abs(fixed - drift) < Math.abs(fixed) / 2) {
       box.append(el('p', '', `That is mostly ${port}’s own moon table. It worked the table out from its logs, and by this day it puts a ship ${off(drift)}.`));
       return;
     }
+    if (drift * fixed > 0 && km(drift) > km(fixed) / 4) box.append(el('p', '', `About ${km(drift)} km of that comes from ${port}’s own moon table, which it worked out from its logs.`));
   }
   const gap = ruling?.per_deg && v.moon_hours ? Math.min(...v.moon_hours.map((h) => Math.abs(h - c.hour[k]))) / DAY : 0;
   if (gap > 3) box.append(el('p', '', `The nearest moon reading in this ship’s log is ${Math.round(gap)} days away, so the clerk had to lean on the captain’s reckoning.`));

@@ -23,13 +23,13 @@ The agents make judgments and the code does all the arithmetic. No agent draws a
 - Reports hold only what a crew could measure. A test checks the fields.
 - No prompt names Mars, its moons or its places. A test checks the instructions and every recorded question. After the
   last voyage each captain is asked whether they recognized the world.
-- Every length an agent reads is 1.25 times the real one, so a degree of latitude is 74 km. In the first two runs the true
-  59 km gave Mars away.
+- Every length an agent reads is 1.25 times the real one, so a degree of latitude is 74 km. In the first two runs the
+  true 59 km gave Mars away.
 
 ## What is real and what is invented
 
-Real: the terrain (NASA MOLA), the sea level (the mean height of the proposed Deuteronilus shoreline, -3,792 m, from Carr
-and Head 2003, which is disputed), the length of the day, and the orbit of Phobos.
+Real: the terrain (NASA MOLA), the sea level (the mean height of the proposed Deuteronilus shoreline, -3,792 m, from
+Carr and Head 2003, which is disputed), the length of the day, and the orbit of Phobos.
 
 Invented: the currents, the winds, the ships and their speed, and the size of every measuring error.
 
@@ -39,14 +39,19 @@ A captain reckons distance east from heading and logged speed. A hidden current 
 push the reckoning off by hundreds of kilometers in a voyage.
 
 Crews also write down when the fast moon stood highest by the ship's own sun clock. Phobos moves about 32.4 degrees an
-hour over the ground, so a ship farther east sees it later by 5.80 minutes of ship's time per degree. With a table of the
-moon for the home harbour, that gives longitude. The pattern repeats every 111.8 degrees, and Phobos never rises poleward
-of about 70.4 degrees.
+hour over the ground, so a ship farther east sees it later by 5.80 minutes of ship's time per degree. With a table of
+the moon for the home harbour, that gives longitude. The pattern repeats every 111.8 degrees, and Phobos never rises
+poleward of about 70.4 degrees.
 
-Nobody tells the agents this, and no harbour has a moon table. A chart room that wants one must work it out from its own
-ships' logs and give the clerk three numbers: minutes per degree east, the first time at the harbour, and how often it
-repeats. The clerk uses those numbers as given, right or wrong. The answer form does hint that a clock time could repeat,
-because it has a space for that.
+Nobody tells the agents this rule, but the chart rooms get strong hints. Their instructions say that:
+
+- some column of the logs may tell how far east a ship was, better than reckoning does;
+- a rule about a clock time that comes round again needs a first time at the harbour and a repeat;
+- every ship sails at the same point in the moon's round, and nobody has made a table of when it stands highest.
+
+So the choice of the moon is partly led. What a room must work out alone is that later means farther east, how many
+minutes a degree is worth, and the two times, from logs whose own positions are wrong. The clerk uses its numbers as
+given, right or wrong.
 
 ## From ruling to chart
 
@@ -59,9 +64,9 @@ For each voyage the clerk solves for one correction to the reckoned east per day
 
 A wrong join therefore bends the chart in earnest, and the viewer can show which join did it.
 
-A captain can also shift the ship's reckoning in one order. The log records that, so the clerk takes the shift out before
-solving. In the first two runs he did not, and one shift of 12 degrees left a false strip of coast. Those runs also moved
-the log's date by a day when a ship passed 180 degrees from home. Dates now count straight on.
+A captain can also shift the ship's reckoning in one order. The log records that, so the clerk takes the shift out
+before solving. In the first two runs he did not, and one shift of 12 degrees left a false strip of coast. Those runs
+also moved the log's date by a day when a ship passed 180 degrees from home. Dates now count straight on.
 
 ## What the four-harbour run showed
 
@@ -74,15 +79,16 @@ the log's date by a day when a ship passed 180 degrees from home. Dates now coun
 | Ostrel | 82, 85, 84 km | 648.7 min | right |
 | Hask | 32, 14, 11 km | 648.65, then 648.58 min | 4 min early |
 
-The true period is 648.545 minutes. The captains' own reckoning was off by a median of 81 to 266 km after voyage 3.
+Distances here are real kilometers, not the stretched ones that the agents read. The true period is 648.545 minutes. The
+captains' own reckoning was off by a median of 81 to 266 km after voyage 3.
 
 ![The four charts together](pictures/four-harbours-charts.png)
 
-- All four rooms worked out the moon rule and made a table at their first ruling. Corrow and Ostrel wrote out the formula:
-  a day of 1,440 minutes plus the moon's period, divided by 360.
+- With the hints described above, all four rooms worked out the moon rule and made a table at their first ruling. Corrow
+  and Ostrel wrote out the formula: a day of 1,440 minutes plus the moon's period, divided by 360.
 - What error is left comes almost entirely from those tables. Without it, every chart would be within about 4 to 7 km.
-  Corrow's first moon is five minutes late, so its whole map sits about 40 km too far west. Ostrel's period is nine seconds
-  too long, so its error grows with each day at sea.
+  Corrow's first moon is five minutes late, so its whole map sits about 40 km too far west. Ostrel's period is nine
+  seconds too long, so its error grows with each day at sea.
 - Tamsin and Hask trimmed their periods at ruling 2, after a ship had seen the same shore twice, and their errors fell.
   Ostrel kept its figure for all three rulings, though it warned that "a small error grows to many degrees on long
   voyages".
@@ -106,9 +112,10 @@ These had four captains, two harbours, true lengths, and a moon table that the h
 
 These are median east-west errors along the coast. Both runs use the same world and the same voyage 1 orders.
 
-- In both runs, both chart rooms worked out the moon rule at their first ruling, at 5.8 minutes per degree. In
-  `late-table` they had no table, so they inferred one from the ships' logs. By ruling 2 both had the moon's period to
-  within 10 seconds. The clerk could not use it, because that version let him use only the harbour's own table.
+- In both runs, both chart rooms worked out the moon rule at their first ruling, at 5.8 minutes per degree, with much
+  the same hints. In `late-table` they had no table, so they inferred one from the ships' logs. By ruling 2 both had the
+  moon's period to within 10 seconds. The clerk could not use it, because that version let him use only the harbour's
+  own table.
 - Joins were cautious and mostly right.
 - After the last voyage, six of the eight captain interviews named Mars, from the size of the world and its fast moon.
   No log or ruling named it before that, and none matched the coastline.
