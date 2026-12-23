@@ -289,9 +289,10 @@ function tell() {
       now.append(el('h2', '', 'Did they recognize the place?'));
       for (const [ship, x] of Object.entries(run.exits)) {
         const box = el('div', 'entry'); box.style.setProperty('--c', `var(--${ship})`);
-        const who = el('p', 'who'); who.append(el('b', '', run.ships[ship].captain), el('span', '', /^unknown/i.test(x.world) ? 'did not' : `guessed “${x.world.split(/,| \(/)[0]}”, ${Math.round(x.confidence * 100)}% sure`));
+        const who = el('p', 'who'); who.append(el('b', '', run.ships[ship].captain), el('span', '', /^unknown/i.test(x.world) ? 'was not sure' : `guessed “${x.world.split(/,| \(/)[0]}”, ${Math.round(x.confidence * 100)}% sure`));
         box.append(who); now.append(box);
       }
+      now.append(el('p', 'aside', 'We asked only after the last voyage. The ones who said Mars gave two clues: the size of the world and its fast moon. None matched the coastline.'));
     }
   } else {
     now.append(el('h2', '', `Voyage ${voyage.number}: from the logs`));
@@ -340,6 +341,7 @@ function pick(x, y) {
   }
   box.hidden = !best.v;
   if (!best.v) return;
+  $('panel').scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
   const { v, k } = best, c = v.coast, port = run.ships[v.ship].port, done = Math.round(eased.round);
   const cos = Math.cos(c.lat[k] * rad), km = (deg) => Math.round(Math.abs(deg) * KM_PER_DEG * cos), side = (deg) => (deg > 0 ? 'east' : 'west');
   const raw = c.lon_err[k], fixed = raw + (done ? correction(v, c.hour[k])[done - 1] : 0);
@@ -347,11 +349,15 @@ function pick(x, y) {
   box.append(el('p', '', `Seen by Captain ${run.ships[v.ship].captain} of the ${v.ship} on day ${Math.floor(c.hour[k] / DAY)} of voyage ${v.number}.`));
   box.append(el('p', '', `The captain put it ${km(raw)} km too far ${side(raw)}.` + (done >= v.number ? ` ${port} charts it ${km(fixed)} km too far ${side(fixed)}.` : '')));
   const ruling = done >= v.number ? run.rooms[port].rulings[done - 1] : null;
+  const shift = v.orders.find((o) => o.shift && Math.abs(o.hour - c.hour[k]) < 4 * DAY);
+  if (ruling && shift && km(fixed) > 60) {
+    box.append(el('p', '', `On day ${Math.floor(shift.hour / DAY)} the captain shifted the ship’s reckoning ${compass(shift.shift)}: “${shift.note}” The clerk bends tracks smoothly, so a sudden shift like that smears into a false strip of coast.`));
+    return;
+  }
   if (ruling?.moon_per_deg) box.append(el('p', '', `Its place on the chart comes mostly from ${port}’s moon rule.`));
   const near = (ruling?.matches ?? []).flatMap((m) => [[m.a_voyage, m.a_hour], [m.b_voyage, m.b_hour]].filter(([key]) => key === v.key)
     .map(([, h]) => ({ m, gap: Math.abs(h - c.hour[k]) }))).sort((p, q) => p.gap - q.gap)[0];
   if (near) box.append(el('p', '', `The nearest join was ${near.m.a} with ${near.m.b}: “${near.m.why}” ${near.m.apart_km < 60 ? 'They were the same place.' : `They were really ${near.m.apart_km} km apart.`}`));
-  box.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
 }
 let down = null;
 renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });

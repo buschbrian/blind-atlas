@@ -52,6 +52,26 @@ For each voyage the clerk solves for one correction to the reckoned east per day
 
 A wrong join therefore bends the chart in earnest, and the viewer can show which join did it.
 
+Known limit: the clerk assumes that the correction changes slowly. When a captain shifts the ship's reckoning by several
+degrees in one order, the clerk smears the jump over a few days, which can leave a false strip of coast. The shift is in
+the log, so the clerk could remove it first. Changing that would change later questions, so it needs a new run.
+
+## What the first two runs showed
+
+| Run | Moon table | Corrow's chart error after each ruling | Tamsin's |
+|---|---|---|---|
+| `first-light` | From the start | 5, 5, 4 km | 6, 5, 5 km |
+| `late-table` | From ruling 3 | 299, 178, 5 km | 214, 81, 6 km |
+
+These are median east-west errors along the coast. Both runs use the same world and the same voyage 1 orders.
+
+- In both runs, both chart rooms worked out the moon rule at their first ruling, at 5.8 minutes per degree. In
+  `late-table` they had no table, so they inferred one from the ships' logs. By ruling 2 both had the moon's period to
+  within 10 seconds. The clerk could not use it, because this version lets him use only the harbour's own table.
+- Joins were cautious and mostly right.
+- After the last voyage, six of the eight captain interviews named Mars, from the size of the world and its fast moon.
+  No log or ruling named it before that, and none matched the coastline. A later run should change the size of the world.
+
 ## The record
 
 Every question and answer goes into `runs/<name>/ledger.jsonl`. A replay uses the ledger and makes no calls. If the

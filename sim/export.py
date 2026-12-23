@@ -93,7 +93,7 @@ def main():
                       "lat_err": r(track[:, 3], 2), "lon_err": r(track[:, 4], 2)},
             "corrections": corrections,
             "orders": [{"hour": g["start_h"], "text": order_text(g["order"]).split(" Note: ")[0],
-                        "note": g["order"]["note"], "ended": g["ended"]} for g in v["legs"]],
+                        "note": g["order"]["note"], "ended": g["ended"], "shift": g["order"]["correct_east_by"]} for g in v["legs"]],
         })
 
     truth_of = {k: t for v in e.voyages.values() for k, t in v["truth"].get("sightings", {}).items()}
