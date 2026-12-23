@@ -1,12 +1,10 @@
 [
  {
   "name": "late-table",
-  "title": "The moon table is finished before ruling 3",
-  "table_from": 3
+  "title": "Four captains, moon table arrives late"
  },
  {
   "name": "first-light",
-  "title": "The harbours have a moon table from the start",
-  "table_from": 1
+  "title": "Four captains, moon table from the start"
  }
 ]

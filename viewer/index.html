@@ -15,8 +15,7 @@
 <main id="panel">
   <header>
     <h1>The Blind Atlas</h1>
-    <p>Four AI captains sail an ocean none of them has seen. They can measure latitude, but they have to guess how far
-      east they are. Two rival chart rooms decide what to believe. Nobody tells them the ocean is on Mars.</p>
+    <p id="intro"></p>
     <nav id="runs" aria-label="Expedition"></nav>
   </header>
   <section id="picked" hidden></section>
@@ -25,11 +24,7 @@
 </main>
 
 <div id="controls">
-  <div class="group" role="group" aria-label="Whose chart">
-    <button data-room="both" aria-pressed="true">Both charts</button>
-    <button data-room="Corrow" aria-pressed="false">Corrow</button>
-    <button data-room="Tamsin" aria-pressed="false">Tamsin</button>
-  </div>
+  <div class="group" id="rooms" role="group" aria-label="Whose chart"></div>
   <div class="group" role="group" aria-label="Where to draw the coast">
     <button data-show="reckoned" aria-pressed="false">As reckoned</button>
     <button data-show="charted" aria-pressed="true">As charted</button>

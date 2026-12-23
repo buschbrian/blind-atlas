@@ -2,6 +2,7 @@
 :root {
   --night: #0f151c; --panel: #161e27; --line: #2b3743; --text: #e6ebee; --soft: #a3b0ba; --press: #e6ebee;
   --Alder: #6fa8e8; --Brine: #4fc3c7; --Cinder: #f08a7d; --Drift: #f2b35e; --Corrow: #6fa8e8; --Tamsin: #f08a7d;
+  --Ember: #b79af0; --Flint: #ec8fd2; --Gull: #7fd18c; --Heron: #cdd75a; --Ostrel: #b79af0; --Hask: #7fd18c;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -54,6 +55,7 @@ button[aria-pressed="true"] { background: var(--press); color: var(--night); bor
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #labels div { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px; font-weight: 550; color: #1b2a36;
   text-shadow: 0 0 3px #eef1f0, 0 0 3px #eef1f0, 0 0 5px #eef1f0; }
+#labels .guess { font-style: italic; }
 #labels.revealed div { color: #fff; text-shadow: 0 0 3px #1c0f0a, 0 0 3px #1c0f0a, 0 0 6px #1c0f0a; }
 #labels .port { font-weight: 700; font-size: 13px; }
 #labels .ship { color: #fff; background: var(--ink); text-shadow: none; padding: 1px 7px; border-radius: 9px; }

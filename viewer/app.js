@@ -3,7 +3,9 @@ import { OrbitControls } from './three/OrbitControls.js';
 
 const DAY = 24;
 const KM_PER_DEG = 59.16;
-const INK = { Alder: '#1d4f91', Brine: '#0f8a94', Cinder: '#b8322a', Drift: '#d07a12' };
+const INK = { Alder: '#1d4f91', Brine: '#0f8a94', Cinder: '#b8322a', Drift: '#d07a12', Ember: '#6a3d9a', Flint: '#b0398f',
+  Gull: '#2f7d3b', Heron: '#7d8a1e' };
+const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
 const REAL = [['Utopia', 45, 115], ['Elysium Mons', 25, 147], ['Arcadia', 47, 190], ['Alba Mons', 40, 251],
   ['Chryse', 28, 319], ['Acidalia', 50, 338], ['Olympus Mons', 18.6, 226], ['North polar cap', 86, 0]];
 const $ = (id) => document.getElementById(id);
@@ -22,7 +24,21 @@ for (const r of runs) {
   $('runs').append(a);
 }
 const shipNames = Object.keys(run.ships);
-const rounds = run.rooms.Corrow.rulings.length;
+const ports = Object.keys(run.rooms);
+const rulingTimes = run.rooms[ports[0]].rulings.map((r) => r.at);
+const rounds = rulingTimes.length;
+const eastOf = (from, to) => Math.round((((run.rooms[to].lon - run.rooms[from].lon + 540) % 360) - 180) * 10) / 10;
+// runs from before the four harbours name their one rival differently
+for (const port of ports) for (const r of run.rooms[port].rulings) {
+  r.rivals ??= r.rival_east === null ? [] : [{ harbour: ports.find((p) => p !== port), east_of_ours: r.rival_east }];
+  r.per_deg = r.moon?.per_deg ?? r.moon_per_deg ?? null;
+}
+$('intro').textContent = `${COUNT[shipNames.length]} AI captains sail an ocean none of them has seen. They can measure latitude, but they have to guess how far east they are. ${COUNT[ports.length]} rival chart rooms decide what to believe. Nobody tells them the ocean is on Mars.`;
+for (const [value, text] of [['both', 'All charts'], ...ports.map((p) => [p, p])]) {
+  const b = el('button', '', text);
+  b.dataset.room = value;
+  $('rooms').append(b);
+}
 
 let renderer;
 try {
@@ -45,14 +61,13 @@ Object.assign(controls, { enablePan: false, enableDamping: true, minDistance: 1.
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const state = { time: 0, playing: false, room: 'both', show: 'charted', reveal: false };
 // eased values the shaders read
-const eased = { round: 0, charted: 1, truth: 0, reveal: 0, Corrow: 1, Tamsin: 1 };
+const eased = { round: 0, charted: 1, truth: 0, reveal: 0, ...Object.fromEntries(ports.map((p) => [p, 1])) };
 const target = () => ({
-  round: run.rooms.Corrow.rulings.filter((x) => state.time >= x.at).length,
+  round: rulingTimes.filter((x) => state.time >= x).length,
   charted: state.show === 'charted' ? 1 : 0,
   truth: state.show === 'truth' ? 1 : 0,
   reveal: state.reveal ? 1 : 0,
-  Corrow: state.room === 'Tamsin' ? 0 : 1,
-  Tamsin: state.room === 'Corrow' ? 0 : 1,
+  ...Object.fromEntries(ports.map((p) => [p, state.room === 'both' || state.room === p ? 1 : 0])),
 });
 
 // globe
@@ -68,12 +83,13 @@ truthMap.anisotropy = 8;
 const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 160, 100), new THREE.ShaderMaterial({
   uniforms: {
     ...shared, map: { value: truthMap },
-    uPrime: { value: new THREE.Vector2(run.rooms.Corrow.lon, run.rooms.Tamsin.lon) },
-    uRooms: { value: new THREE.Vector2(1, 1) },
+    uPrime: { value: new THREE.Vector4(...[0, 1, 2, 3].map((k) => run.rooms[ports[k]]?.lon ?? 0)) },
+    uRooms: { value: new THREE.Vector4() },
+    uPrimeInk: { value: [0, 1, 2, 3].map((k) => new THREE.Color(INK[shipNames.find((s) => run.ships[s].port === ports[k])] ?? '#000')) },
   },
   vertexShader: `varying vec3 p; varying vec3 n; varying vec3 eye;
     void main() { p = position; n = normalMatrix * normal; vec4 v = modelViewMatrix * vec4(position, 1.); eye = -v.xyz; gl_Position = projectionMatrix * v; }`,
-  fragmentShader: `uniform sampler2D map; uniform float uReveal; uniform vec2 uPrime; uniform vec2 uRooms;
+  fragmentShader: `uniform sampler2D map; uniform float uReveal; uniform vec4 uPrime, uRooms; uniform vec3 uPrimeInk[4];
     varying vec3 p; varying vec3 n; varying vec3 eye;
     float rule(float deg, float gap, float scale) { float d = abs(fract(deg / gap - .5) - .5) * gap * scale; return 1. - smoothstep(.0, fwidth(d) * 1.3, d); }
     float meridian(float lon, float at, float c) { float d = abs(mod(lon - at + 180., 360.) - 180.) * c; return 1. - smoothstep(.0, .22, d); }
@@ -89,8 +105,7 @@ const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 160, 100), new THREE.Sh
       float g = max(1. - smoothstep(0., wide * 1.3, abs(fract(lat / 15. - .5) - .5) * 15.),
         abs(lat) < 75.1 ? 1. - smoothstep(0., wide * 1.3, abs(fract(lon / 15. - .5) - .5) * 15. * c) : 0.);
       blank = mix(blank, vec3(.55, .62, .65), g * .55);
-      blank = mix(blank, vec3(.07, .22, .48), meridian(lon, uPrime.x, c) * .75 * uRooms.x);
-      blank = mix(blank, vec3(.62, .11, .07), meridian(lon, uPrime.y, c) * .75 * uRooms.y);
+      for (int k = 0; k < 4; k++) blank = mix(blank, uPrimeInk[k], meridian(lon, uPrime[k], c) * .7 * uRooms[k]);
       float facing = max(dot(normalize(n), normalize(eye)), 0.);
       vec3 col = mix(blank * (.42 + .58 * pow(facing, .55)), real * (.45 + .75 * pow(facing, .5)), uReveal);
       gl_FragColor = vec4(col, 1.);
@@ -132,11 +147,11 @@ const inkFragment = `
   }`;
 
 function correction(voyage, hour) {
-  const out = [0, 0, 0];
+  const out = [0, 0, 0], shifted = (voyage.shifts ?? []).reduce((sum, [h, deg]) => sum + (h < hour ? deg : 0), 0);
   voyage.corrections.forEach((c, k) => {
     if (!c) return;
     const t = Math.min(hour / DAY, c.length - 1), i = Math.min(Math.floor(t), c.length - 2);
-    out[k] = c[i] + (c[i + 1] - c[i]) * (t - i);
+    out[k] = c[i] + (c[i + 1] - c[i]) * (t - i) - shifted;
   });
   return out;
 }
@@ -206,6 +221,10 @@ for (const name of shipNames) {
   node.style.setProperty('--ink', INK[name]);
 }
 for (const [port, room] of Object.entries(run.rooms)) {
+  room.rulings.forEach((ruling, k) => ruling.rivals.forEach((r) => {
+    label('guess', `${r.harbour}, says ${port}`, () => [run.rooms[r.harbour].lat, room.lon + r.east_of_ours],
+      () => state.room === port && state.show === 'charted' && Math.round(eased.round) === k + 1, 2);
+  }));
   room.rulings.forEach((ruling, k) => ruling.places.forEach((p) => {
     label('', p.name, () => [p.lat, room.lon + p.east],
       () => eased[port] > 0.5 && state.show === 'charted' && !state.reveal && Math.round(eased.round) === k + 1, 3);
@@ -249,10 +268,11 @@ function placeLabels(width, height) {
 // the story panel
 
 const compass = (deg) => `${Math.abs(deg)}° ${deg < 0 ? 'west' : 'east'}`;
+const clock = (min) => `${Math.floor(min / 60)}h ${Math.floor(min % 60)}m ${Math.round((min % 1) * 60)}s`;
 let shownKey = '';
 function tell() {
   const t = state.time;
-  const done = run.rooms.Corrow.rulings.filter((x) => t >= x.at).length;
+  const done = rulingTimes.filter((x) => t >= x).length;
   const voyage = run.voyages.filter((v) => v.start <= t).at(-1);
   const sailing = run.voyages.filter((v) => v.number === voyage.number);
   const home = t > Math.max(...sailing.map((v) => v.start + v.track.hour.at(-1)));
@@ -263,7 +283,7 @@ function tell() {
   shownKey = key;
   const now = $('now');
   now.replaceChildren();
-  const rooms = Object.keys(run.rooms).filter((p) => state.room === 'both' || p === state.room);
+  const rooms = ports.filter((p) => state.room === 'both' || p === state.room);
   if (home) {
     now.append(el('h2', '', done === voyage.number ? `The chart rooms rule on voyage ${voyage.number}` : 'The logs reach the chart rooms'));
     if (done === voyage.number && done === run.table_from && done > 1) {
@@ -277,12 +297,10 @@ function tell() {
       box.append(el('p', 'aside', `In private: “${r.doubts}”`));
       const right = r.matches.filter((m) => m.apart_km < 60).length;
       if (r.matches.length) box.append(el('p', 'aside', `It joined ${r.matches.length} pairs of sightings as the same place. ${right} really were.`));
-      if (r.moon_per_deg) box.append(el('p', 'aside', `It reads longitude from the fast moon: ${r.moon_per_deg} minutes later per degree east. The true figure is 5.80.`));
-      else if (r.proposed && /moon/.test(r.proposed.column)) box.append(el('p', 'aside', `It has worked out that the fast moon gives longitude, at ${r.proposed.value_per_degree_east} minutes per degree. The true figure is 5.80. But the harbour has no moon table yet, so the clerk cannot use it.`));
-      if (r.rival_east !== null) {
-        const real = port === 'Corrow' ? run.ports_apart_deg : -run.ports_apart_deg;
-        box.append(el('p', 'aside', `It puts the rival harbour ${compass(r.rival_east)}. It is really ${compass(real)}.`));
-      }
+      if (r.per_deg) box.append(el('p', 'aside', `It reads longitude from the fast moon: ${r.per_deg} minutes later per degree east. The true figure is 5.80.`));
+      if (r.moon) box.append(el('p', 'aside', `By its own moon table the moon comes round every ${clock(r.moon.period)}. The true figure is ${clock(run.moon_period)}.`));
+      if (!r.per_deg && r.proposed && /moon/.test(r.proposed.column)) box.append(el('p', 'aside', `It has worked out that the fast moon gives longitude, at ${r.proposed.value_per_degree_east} minutes per degree. The true figure is 5.80. But the clerk has no moon table to use it with.`));
+      for (const x of r.rivals) box.append(el('p', 'aside', `It puts ${x.harbour} ${compass(x.east_of_ours)}. It is really ${compass(eastOf(port, x.harbour))}.`));
       now.append(box);
     }
     if (done === rounds) {
@@ -351,11 +369,11 @@ function pick(x, y) {
   box.append(el('p', '', `The captain put it ${off(raw)}.` + (done >= v.number ? ` ${port} charts it ${off(fixed)}.` : '')));
   const ruling = done >= v.number ? run.rooms[port].rulings[done - 1] : null;
   const shift = v.orders.find((o) => o.shift && Math.abs(o.hour - c.hour[k]) < 4 * DAY);
-  if (ruling && shift && km(fixed) > 60) {
+  if (ruling && shift && !run.shifts_undone && km(fixed) > 60) {
     box.append(el('p', '', `On day ${Math.floor(shift.hour / DAY)} the captain shifted the ship’s reckoning ${compass(shift.shift)}: “${shift.note}” The clerk bends tracks smoothly, so a sudden shift like that can smear into a false strip of coast.`));
     return;
   }
-  if (ruling?.moon_per_deg) box.append(el('p', '', `Its place on the chart comes mostly from ${port}’s moon rule.`));
+  if (ruling?.per_deg) box.append(el('p', '', `Its place on the chart comes mostly from ${port}’s moon rule.`));
   const near = (ruling?.matches ?? []).flatMap((m) => [[m.a_voyage, m.a_hour], [m.b_voyage, m.b_hour]].filter(([key]) => key === v.key)
     .map(([, h]) => ({ m, gap: Math.abs(h - c.hour[k]) }))).sort((p, q) => p.gap - q.gap)[0];
   if (near) box.append(el('p', '', `The nearest join was ${near.m.a} with ${near.m.b}: “${near.m.why}” ${near.m.apart_km < 60 ? 'They were the same place.' : `They were really ${near.m.apart_km} km apart.`}`));
@@ -418,7 +436,7 @@ function frame(nowMs) {
   const dt = Math.min(Math.max(nowMs - last, 0) / 1000, 0.1);
   last = nowMs;
   if (state.playing) {
-    const home = run.rooms.Corrow.rulings.some((r) => Math.abs(state.time - r.at) < 4 * DAY);
+    const home = rulingTimes.some((x) => Math.abs(state.time - x) < 4 * DAY);
     state.time = Math.min(state.time + dt * DAY * (home ? 1.6 : 5), run.end);
     $('time').value = state.time;
     if (state.time >= run.end) set({ playing: false });
@@ -441,7 +459,7 @@ function frame(nowMs) {
     shared.uTruth.value = eased.truth;
     shared.uReveal.value = eased.reveal;
     shared.uTime.value = state.time;
-    globe.material.uniforms.uRooms.value.set(eased.Corrow, eased.Tamsin);
+    globe.material.uniforms.uRooms.value.fromArray([0, 1, 2, 3].map((k) => eased[ports[k]] ?? 0));
     for (const m of inks) m.material.uniforms.uShown.value = eased[m.userData.port];
     renderer.render(scene, camera);
     placeLabels(innerWidth, innerHeight);

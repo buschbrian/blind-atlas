@@ -12,7 +12,7 @@ from scipy import ndimage
 from .expedition import ROOMS, ROOT, SHIPS, Expedition, order_text
 from .fetch import PATH
 from .voyage import DAY_H
-from .world import KM_PER_DEG, SEA_LEVEL, km_between
+from .world import KM_PER_DEG, MOON_PATTERN_MIN, SEA_LEVEL, TOLD, km_between
 
 OUT = ROOT / "viewer" / "data"
 PAUSE_H = 8 * DAY_H  # time on the shared clock for the chart rooms to rule
@@ -69,6 +69,7 @@ def r(values, digits):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("name")
+    p.add_argument("--title", help="how the viewer lists this run")
     a = p.parse_args()
     e = Expedition(a.name, offline=True).run()
     w = e.world
@@ -85,7 +86,7 @@ def main():
         corrections = [r(rule["corrections"][v["key"]], 2) if k >= n else None
                        for k, rule in enumerate(e.rulings[v["port"]], 1)]
         voyages.append({
-            "key": v["key"], "ship": v["ship"], "number": n, "start": starts[n - 1], "task": v["task"],
+            "key": v["key"], "ship": v["ship"], "number": n, "start": starts[n - 1], "task": v["task"], "shifts": v["shifts"],
             "coast": {"lat": r(w.coast_lat[idx], 3), "lon": r(w.coast_lon[idx], 3), "hour": [s[1] for s in seen],
                       "lat_err": r([s[2] for s in seen], 2), "lon_err": r([s[3] for s in seen], 2),
                       "segments": [k for pair in segments(w, seen) for k in pair]},
@@ -111,17 +112,15 @@ def main():
                                 "b_hour": hour_of[y], "confidence": confidence, "why": why, "apart_km": round(km)})
             ans = rule["answer"]
             out.append({"at": rulings_at[n - 1], "score": e.score(port, n), "matches": matches, "places": rule["places"],
-                        "moon_per_deg": rule["moon_per_deg"], "proposed": ans["position_rule"],
+                        "moon": rule["moon"], "proposed": ans["position_rule"],
                         "proclamation": ans["proclamation"], "doubts": ans["doubts"], "borrow": ans["borrow"],
-                        "rival_east": ans["rival_port_east_of_ours"], "rival_why": ans["rival_why"]})
+                        "rivals": [x for x in ans["rivals"] if x["harbour"] in ROOMS and x["harbour"] != port]})
         lat, lon = w.ports[port]
         rooms[port] = {"lat": lat, "lon": lon, "character": ROOMS[port], "rulings": out}
-    ports = list(w.ports.values())
     data = {
-        "run": a.name, "table_from": e.table_from, "end": rulings_at[-1] + PAUSE_H // 2, "sea_share": round(w.sea_share, 3),
+        "run": a.name, "shifts_undone": True, "told": TOLD, "moon_period": round(MOON_PATTERN_MIN, 2), "end": rulings_at[-1] + PAUSE_H // 2, "sea_share": round(w.sea_share, 3),
         "ships": {s: {"captain": c, "port": port, "character": ch} for s, (c, port, ch) in SHIPS.items()},
         "rooms": rooms, "voyages": voyages, "exits": e.exits,
-        "ports_apart_deg": round(ports[1][1] - ports[0][1], 1),
         "answers": len(e.ledger.entries), "list_price_usd": round(sum(x["list_price_usd"] for x in e.ledger.entries.values()), 2),
         "landers": [{"name": k, "lat": la, "lon": lo, "depth_m": round(-float(w.height(la, lo))), "sea": bool(w.is_sea(la, lo))}
                     for k, (la, lo) in LANDERS.items()],
@@ -129,10 +128,8 @@ def main():
     (OUT / f"{a.name}.json").write_text(json.dumps(data, separators=(",", ":")))
     index = OUT / "runs.json"
     runs = [x for x in json.loads(index.read_text()) if x["name"] != a.name] if index.exists() else []
-    title = (f"The moon table is finished before ruling {e.table_from}" if e.table_from > 1
-             else "The harbours have a moon table from the start")
-    runs.append({"name": a.name, "title": title, "table_from": e.table_from})
-    index.write_text(json.dumps(sorted(runs, key=lambda x: -x["table_from"]), indent=1))
+    runs.insert(0, {"name": a.name, "title": a.title or f"{len(SHIPS)} captains, {len(ROOMS)} harbours"})
+    index.write_text(json.dumps(runs, indent=1) + "\n")
     if not (OUT / "truth.webp").exists():
         relief(w)
     for f in sorted(OUT.iterdir()):
