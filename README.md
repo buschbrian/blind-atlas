@@ -3,7 +3,8 @@
 Eight AI captains sail a flooded Mars without being told where they are. They can measure latitude but must guess how far
 east they are. Four rival chart rooms, also AI, decide what to believe, and a globe replays the maps they made.
 
-**[Take a ship](https://buschbrian.github.io/blind-atlas/play.html)**, or
+**[Take a ship](https://buschbrian.github.io/blind-atlas/play.html)**,
+[watch the trailer](https://buschbrian.github.io/blind-atlas/trailer.html), which you can steer, or
 [watch the AI captains' expedition](https://buschbrian.github.io/blind-atlas/). Take the ship first: the expedition and
 the rest of this page give away the ending.
 

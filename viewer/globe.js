@@ -194,10 +194,10 @@ export function createGlobe({ primes = [], place, surface }) {
           }
           l.node.style.visibility = 'visible';
           l.w ||= l.node.offsetWidth;
-          const edge = cx + Math.sqrt(Math.max(disc ** 2 - (y - cy) ** 2, 0)) - 6;
+          const edge = Math.min(cx + Math.sqrt(Math.max(disc ** 2 - (y - cy) ** 2, 0)) - 6, width - 8);
           const left = west || x + 9 + l.w > edge ? x - 9 - l.w : x + 9;
           const box = [left, y - 10, left + l.w, y + 9];
-          show = !taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
+          show = x > 0 && x < width && !taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
           if (show) { taken.push(box); l.node.style.transform = `translate(${box[0]}px, ${box[1]}px)`; }
         }
       }

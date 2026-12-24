@@ -168,6 +168,10 @@ These are median east-west errors along the coast. Both runs use the same world 
   public USGS list of names approved by the IAU: 336 places in the north, 60 km or wider. The game gives the place whose
   center is closest, and the distance when that is 250 km or more. The six landing sites are typed in from public lists,
   which differ by up to about 40 km, so distances to them are rounded up to 50 km.
+- `viewer/trailer.html` is a trailer that plays like a video. It is drawn live by the game's own code, so what it shows is a
+  real voyage. At three points the viewer picks the sky, the way and where the ship really is. It plays on by itself if
+  nobody picks. Each sky has a start that goes well both ways, found by a search, and `tests/trailer.mjs` checks them. It
+  never names the planet. The last card can hand the same shore to the game, if no voyage is saved there.
 - "Dare a friend" copies a link with the start, the seed and the score. The friend gets the same shore, sky and luck.
   Nothing checks the score in the link.
 - The best score stays in the player's browser.

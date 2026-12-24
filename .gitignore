@@ -7,3 +7,5 @@ __pycache__/
 TASKS.md
 # downloaded terrain, rebuilt by sim/fetch.py
 data/*.img
+# the recorded trailer, too big for the repo
+*.mp4

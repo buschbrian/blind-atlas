@@ -103,6 +103,15 @@ def test_the_ring_grows_until_something_shows_the_place(starts):
     assert 0.7 < np.mean([r["off"] < r["ring"] for r in rings]) < 0.97
 
 
+def test_every_shore_in_the_trailer_goes_well_both_ways():
+    out = subprocess.run(["node", str(ROOT / "tests" / "trailer.mjs")], capture_output=True, text=True, check=True)
+    voyages = json.loads(out.stdout)
+    assert sorted(v["sky"] for v in voyages) == sorted([*range(1, 7)] * 2)
+    for v in voyages:
+        assert v["sky"] == v["given"] and v["way"] is not None and set(v["ended"]) == {"time"}
+        assert 5 < v["off"] < v["ring"]  # the guess has a point, and the ring keeps its word
+
+
 def test_the_famous_names_are_on_the_list():
     names = {n[0]: n[1:] for n in json.loads((ROOT / "viewer" / "data" / "names.json").read_text())}
     famous = (ROOT / "viewer" / "play.js").read_text().split("const FAMOUS = [")[1].split("]")[0].replace("\n", "").replace("'", "").split(",")

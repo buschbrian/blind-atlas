@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Blind Atlas: a trailer you can steer</title>
+<meta name="description" content="An ocean under fog, and a ship that does not know where it is. A short trailer you can steer, made with the game itself.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Blind Atlas: a trailer you can steer">
+<meta property="og:description" content="An ocean under fog, and a ship that does not know where it is. Free, in your browser.">
+<meta property="og:url" content="https://buschbrian.github.io/blind-atlas/trailer.html">
+<meta property="og:image" content="https://buschbrian.github.io/blind-atlas/trailer.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230d3b48'/%3E%3Cpath d='M6 18q5-8 10-3t10-5' fill='none' stroke='%23ffe9c4' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="play.css">
+<link rel="stylesheet" href="trailer.css">
+<script type="module" src="trailer.js"></script>
+</head>
+<body>
+<canvas id="globe" aria-label="The game's planet. Drag to look around, tap to pause."></canvas>
+<div id="labels" class="revealed" aria-hidden="true"></div>
+<svg id="boat" viewBox="-12 -16 24 32" aria-hidden="true" hidden><path class="hull" d="M0-14C6-7 6 5 4 12Q0 14-4 12C-6 5-6-7 0-14Z"/><path class="sail" d="M-8-1Q0-9 8-1Q0-4-8-1Z"/></svg>
+<div class="pin" id="mine" aria-hidden="true" hidden><i></i><span>Your guess</span></div>
+<div class="pin" id="real" aria-hidden="true" hidden><i></i><span>Really here</span></div>
+<div id="ring" role="group" aria-label="Which way to sail"></div>
+<div id="fade" aria-hidden="true"></div>
+
+<header id="top"><span>The Blind Atlas</span><a class="skip" href="play.html">Skip to the game</a></header>
+
+<div id="scores" hidden><h2>Coast in the right place</h2><table><tbody></tbody></table></div>
+
+<main>
+  <div id="words">
+    <p id="caption" aria-live="polite">Loading the ocean.</p>
+    <div id="skies" class="gate" role="group" aria-label="Pick a sky" hidden></div>
+    <div id="aim" class="gate" hidden>
+      <input id="guess" type="range" min="-100" max="100" step="1" value="0" aria-label="Your guess, west to east">
+      <div><span>West</span><button id="lock" class="main">Lock it in</button><span>East</span></div>
+    </div>
+    <div id="clock" aria-hidden="true" hidden><i></i></div>
+  </div>
+  <button id="start" aria-label="Play the trailer" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8Z"/></svg></button>
+  <div id="card" hidden>
+    <h1>The Blind Atlas</h1>
+    <p>Free, in your browser. No sign-up.</p>
+    <a class="main" href="play.html">Take a ship</a>
+    <a class="other" id="sail-on" href="play.html" hidden>Keep sailing this shore</a>
+    <button class="other" id="again">Watch again, another way</button>
+  </div>
+</main>
+
+<div id="bar">
+  <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="glyph" d="M7 4l13 8-13 8Z"/></svg></button>
+  <div id="track"><div id="parts" aria-hidden="true"></div><input id="time" type="range" min="0" step="0.1" value="0" aria-label="Place in the trailer"></div>
+  <output id="at" for="time"></output>
+</div>
+<p id="problem" hidden></p>
+</body>
+</html>
