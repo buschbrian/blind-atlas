@@ -1,9 +1,9 @@
 import { correct, DAY, forGlobe, grade, landfall, luck, ORDERS, Voyage } from './game/voyage.js';
-import { bearing, KM_PER_DEG, loadWorld, mod, step } from './game/world.js';
+import { bearing, KM_PER_DEG, kmBetween, loadWorld, mod, step } from './game/world.js';
 import { Seen, SKIES, sky, surface } from './game/planet.js';
 import { $, at, correction, createGlobe, el, rad } from './globe.js';
 
-const SAVE = 'blind-atlas-voyage-2', LAST_SKY = 'blind-atlas-sky', UNKNOWN = 'Somewhere unknown', DAYS = 6, NEAR = 1.85, CREAM = '#ffe9c4';
+const SAVE = 'blind-atlas-voyage-2', LAST_SKY = 'blind-atlas-sky', BEST = 'blind-atlas-best', UNKNOWN = 'Somewhere unknown', DAYS = 6, NEAR = 1.85, CREAM = '#ffe9c4';
 const INK = { Alder: '#6fa8e8', Brine: '#4fc3c7', Cinder: '#f08a7d', Drift: '#f2b35e', Ember: '#b79af0', Flint: '#ec8fd2', Gull: '#7fd18c', Heron: '#cdd75a' };
 const SHIPS = ['Wren', 'Petrel', 'Kestrel', 'Plover', 'Skua', 'Tern'];
 const NAMES = ['Cape Patience', 'Lantern Point', 'Second Thoughts', 'The Long Wait', 'Cold Supper Bay', 'Quiet Head', 'Point Maybe', 'The Doorstep',
@@ -12,6 +12,11 @@ const NAMES = ['Cape Patience', 'Lantern Point', 'Second Thoughts', 'The Long Wa
 const WINDS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
 const PLACES = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'last'];
 const LETTERS = { N: 'north', S: 'south', E: 'east', W: 'west' };
+// where spacecraft landed near this sea: name, year, latitude, longitude east. Good to a few tens of km
+const LANDERS = [['Viking 1', 1976, 22.27, 312.05], ['Viking 2', 1976, 47.64, 134.29], ['Pathfinder', 1997, 19.1, 326.75], ['Phoenix', 2008, 68.22, 234.25],
+  ['Perseverance', 2021, 18.44, 77.45], ['Zhurong', 2021, 25.07, 109.93]];
+const FAMOUS = ['Olympus Mons', 'Alba Mons', 'Elysium Mons', 'Utopia Planitia', 'Acidalia Planitia', 'Chryse Planitia', 'Arcadia Planitia', 'Amazonis Planitia',
+  'Isidis Planitia', 'Syrtis Major Planum', 'Tempe Terra', 'Arabia Terra', 'Kasei Valles', 'Planum Boreum', 'Lyot', 'Phlegra Montes'];
 const ARROW = '<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-9 7 7 0 3-7 7Z"/></svg>';
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const number = (x) => Math.round(x).toLocaleString('en-US');
@@ -44,7 +49,7 @@ function newSeed() {
 }
 
 // game holds what a voyage needs to be sailed again: the same seed and orders give the same voyage
-let game = { harbour: null, ship: SHIPS[0], seed: newSeed(), orders: [], moved: 0, names: {}, asked: false };
+let game = { harbour: null, ship: SHIPS[0], seed: newSeed(), orders: [], moved: 0, names: {}, asked: false, sure: { hour: 0, deg: 0 }, dare: null };
 let world = null, ship = null, drawn = null, inks = [], time = 0, sailing = null, aim = null, ghost = null, course = 0, sky0 = SKIES[0];
 const unknown = () => game.harbour === UNKNOWN;
 const end = { home: false, show: 'reckoned', reveal: false, others: false };
@@ -54,12 +59,30 @@ function store() {
 }
 function stored() {
   try {
-    const g = JSON.parse(localStorage.getItem(SAVE)), real = (x) => typeof x === 'number' && Math.abs(x) <= 360;
+    const g = JSON.parse(localStorage.getItem(SAVE)), real = (x) => typeof x === 'number' && Math.abs(x) <= 360, plain = (x) => Number.isFinite(x) && x >= 0 && x < 1e5;
     const order = (o) => real(o.shift) && o.days === DAYS && (o.action === 'steer' ? real(o.heading) : o.action === 'follow' && ['port', 'starboard'].includes(o.side));
     return (g.harbour === UNKNOWN || Object.hasOwn(world.ports, g.harbour)) && SHIPS.includes(g.ship) && Number.isInteger(g.seed) && real(g.moved) && Array.isArray(g.orders) && g.orders.length <= ORDERS && g.orders.every(order)
       ? { harbour: g.harbour, ship: g.ship, seed: g.seed >>> 0, orders: g.orders, moved: g.moved, asked: g.asked === true,
+        sure: plain(g.sure?.hour) && plain(g.sure?.deg) ? { hour: g.sure.hour, deg: g.sure.deg } : { hour: 0, deg: 0 },
+        dare: plain(g.dare?.km) ? { km: Math.round(g.dare.km), moon: g.dare.moon === true } : null,
         names: Object.fromEntries(Object.entries(g.names ?? {}).filter(([, name]) => NAMES.includes(name))) } : null;
   } catch { return null; }
+}
+
+// how far off the guess may be
+
+/** In degrees, right about four times in five. The growth is fitted to 200 voyages: 18 km a day at first, then slower. */
+function doubt(hour = ship.hour, lat = ship.starLat) {
+  const drift = 560 * (1 - Math.exp(-Math.max(hour - game.sure.hour, 0) / DAY / 21));
+  return Math.hypot(game.sure.deg, drift / (KM_PER_DEG * Math.cos(lat * rad)));
+}
+/** Something showed where the ship was at an hour, to within deg. */
+function settle(hour, deg) {
+  const was = { ...game.sure }, now = doubt();
+  game.sure = { hour, deg };
+  if (doubt() > now) game.sure = was;
+  store();
+  numbers();
 }
 
 // the camera
@@ -165,7 +188,7 @@ function offer() {
     b.firstChild.style.transform = `rotate(${o.slot * 45}deg)`;
     return b;
   }));
-  $('open-water').textContent = shore.length ? (game.orders.length ? '' : 'Or tap a white arrow by your ship to cross open water.') : 'No land in sight. Tap an arrow by your ship to choose a way.';
+  $('open-water').textContent = shore.length ? (['Or tap a white arrow by your ship to cross open water.', 'The gold ring shows where you could really be. It grows until something sets you right.'][game.orders.length] ?? '') : 'No land in sight. Tap an arrow by your ship to choose a way.';
 }
 /** Keep the arrows and the boat on the ship as the planet turns. */
 const reach = () => (innerWidth <= 760 ? 66 : 78);
@@ -228,7 +251,19 @@ function labelSighting(s, text) {
   named.set(s.id, label('', text, () => believed(world.coastLat[s.vertex], world.coastLon[s.vertex], s.lat_err, s.lon_err, correction(drawn, s.hour)),
     () => time >= s.hour, 3));
 }
-const flag = (result) => { for (const s of result.sightings) if (/strange flags/.test(s.note ?? '')) labelSighting(s, 'Strange flags'); };
+const nearestPort = (lat, lon) => Object.entries(world.ports).filter(([name]) => name !== game.harbour)
+  .map(([name, at]) => [name, kmBetween(lat, lon, ...at)]).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+const flags = new Set();
+/** A town under strange flags. Its name is told at the end. */
+function flag(result) {
+  for (const s of result.sightings) {
+    if (!/strange flags/.test(s.note ?? '')) continue;
+    const place = [world.coastLat[s.vertex], world.coastLon[s.vertex]], name = nearestPort(...place);
+    label('', 'Strange flags', () => believed(...place, s.lat_err, s.lon_err, correction(drawn, s.hour)), () => time >= s.hour && !end.reveal, 3);
+    if (!flags.has(name)) label('port', name, () => world.ports[name], () => end.reveal, 1);
+    flags.add(name);
+  }
+}
 
 function showSea(result) {
   const left = ORDERS - game.orders.length;
@@ -258,6 +293,7 @@ function numbers() {
   $('day').textContent = Math.floor(ship.hour / DAY);
   $('lat').textContent = `${ship.starLat.toFixed(1)}°`;
   $('east').textContent = degrees(ship.east);
+  $('doubt').textContent = ship.hour ? `give or take ${doubt().toFixed(1)}°` : '';
 }
 
 /** The captain moves the guess. It takes effect now and is written into the next order. */
@@ -286,9 +322,10 @@ async function advise(result) {
   ghost = null;
   const home = result?.sightings.findLast((s) => /own harbour/.test(s.note ?? '')), off = home && home.ship_east - home.shift + ship.shift;
   if (home) {  // seeing home is surer than the moon, so the moon keeps quiet
-    if (Math.abs(off) < 0.3) return;
+    if (Math.abs(off) < 0.3) { settle(home.hour, 0.5); return; }
     card(`${unknown() ? 'You are back where you set out' : 'You saw your own harbour'}, which lies at 0°. You thought you were ${degrees(off)} of it.`, 'Set my guess right', (box) => {
       move(-off);
+      settle(home.hour, 0.5);
       box.replaceChildren(el('p', '', 'Done. From here on you draw from the right place.'));
     });
     return;
@@ -306,10 +343,13 @@ async function advise(result) {
   let fix = mod(reading.minutes - table.start, table.period) / table.per_deg;
   fix += turn * Math.round((thought - fix) / turn);
   const by = Math.round((fix - thought) * 10) / 10;
-  if (Math.abs(by) < 1) { $('advice').append(el('p', 'soft', 'The moon agrees with your guess.')); return; }
+  if (Math.abs(by) < 1) {
+    settle(reading.hour, 1.3);
+    $('advice').append(el('p', 'soft', 'The moon agrees with your guess.')); return; }
   ghost = [here()[0], here()[1] + by];
   card(`By the moon you are ${Math.abs(by).toFixed(1)}° farther ${by < 0 ? 'west' : 'east'} than you think.`, 'Trust the moon', (box) => {
     move(by);
+    settle(reading.hour, 1.3);
     ghost = null;
     box.replaceChildren(el('p', '', 'Done. From here on you draw from there.'));
   }, `${unknown() ? 'Where you set out,' : `At ${game.harbour}`} it stands highest every ${Math.floor(table.period / 60)} h ${(table.period % 60).toFixed(1)} min. Farther east it comes later, ${table.per_deg.toFixed(1)} minutes for each degree.`);
@@ -374,10 +414,12 @@ function begin() {
 
 // home again
 
+let names = [];
 async function goHome() {
   $('sea').hidden = true;
   end.home = true;
   const box = $('home'), run = await expedition().catch(() => null);
+  names = await get('data/names.json').then((r) => r.json()).catch(() => []);
   box.hidden = false;
   if (!run) {
     box.append(el('p', '', 'The AI captains’ charts did not load. Your voyage is saved. Reload the page to see how you did.'));
@@ -397,6 +439,12 @@ async function goHome() {
 
   box.append(el('h1', '', `The ${game.ship} is home`), el('p', 'big', `${number(mine.right)} km`),
     el('p', '', `of coast in the right place, out of ${number(mine.seen)} km that you drew. The rest is more than 50 km too far east or west.${twice > 0.05 ? ' Coast you passed twice counts as you last drew it.' : ''}`));
+  const words = [record(mine.right)];
+  if (game.dare) {
+    const by = mine.right - game.dare.km;
+    words.unshift(`Your friend placed ${number(game.dare.km)} km${game.dare.moon ? ', with help from the moon' : ''}. ${by > 0 ? `You beat them by ${number(by)} km.` : by < 0 ? `They beat you by ${number(-by)} km.` : 'It is a tie.'}`);
+  }
+  box.append(el('p', '', words.join(' ')));
   const show = el('button', 'main', 'Show me where I really was');
   show.id = 'really';
   show.addEventListener('click', () => showEnd({ show: 'truth', reveal: true }));
@@ -417,8 +465,21 @@ async function goHome() {
   rivals.append(t, el('p', 'soft', `The others are AI captains on their first voyages, with twelve orders each and the same instruments, but your ship has a better pilot: theirs could get caught in bays.${unknown() ? ' They set out from the four harbours, so their coasts were not yours.' : ''}${game.asked ? ' They had no help with the moon. You did.' : ''}`));
   if (unknown()) sec('What the moon makes of your log').append(el('p', '', `Claude runs the chart rooms at the four harbours. From their own ships’ logs, and with strong hints, they worked out how the swift moon tells how far east you are. By the middle of their four moon tables, ${number(charted.right)} km of your coast lands in the right place.`));
   else sec(`What ${game.harbour} makes of your log`).append(el('p', '', `The chart room at ${game.harbour} is run by Claude. From its own ships’ logs, and with strong hints, it worked out how the swift moon tells how far east you are. By its moon table, ${number(charted.right)} km of your coast lands in the right place.`));
+  const dare = sec('Dare a friend'), copy = el('button', '', 'Copy a link to this voyage’s start');
+  dare.append(el('p', '', `The link gives them the same shore, sky and luck, and your ${number(mine.right)} km to beat.`), copy);
+  copy.addEventListener('click', async () => {
+    const link = `${location.origin}${location.pathname}#dare=${[...PORTS, UNKNOWN].indexOf(game.harbour)}.${game.seed}.${mine.right}${game.asked ? '.moon' : ''}`;
+    try { await navigator.clipboard.writeText(link); copy.textContent = 'Link copied'; } catch {
+      const field = el('input');
+      field.readOnly = true;
+      field.value = link;
+      field.setAttribute('aria-label', 'Link to this voyage’s start');
+      copy.replaceWith(field);
+      field.select();
+    }
+  });
   const again = sec('Another voyage'), b = el('button', 'main', 'Sail again'), link = el('p', 'soft'), a = el('a', '', 'Watch the AI captains’ whole expedition');
-  b.addEventListener('click', () => { try { localStorage.removeItem(SAVE); } catch { /* nothing was saved */ } location.reload(); });
+  b.addEventListener('click', () => { try { localStorage.removeItem(SAVE); } catch { /* nothing was saved */ } history.replaceState(null, '', location.pathname); location.reload(); });
   a.href = 'index.html';
   link.append(a);
   again.append(b, link);
@@ -432,6 +493,34 @@ async function goHome() {
   turnTo(Math.asin(middle.y) / rad, Math.atan2(-middle.z, middle.x) / rad, innerWidth <= 760 ? 4.6 : 3.9);
   showEnd({});
 }
+/** Keep the best voyage in this browser, and say how this one compares. */
+function record(km) {
+  let best = null;
+  try { best = JSON.parse(localStorage.getItem(BEST)); } catch { /* unreadable: start again */ }
+  if (Number.isFinite(best?.km) && best.km > km) return `Your best is ${number(best.km)} km${SHIPS.includes(best.ship) ? `, in the ${best.ship}` : ''}.`;
+  try { localStorage.setItem(BEST, JSON.stringify({ km, ship: game.ship })); } catch { /* private window */ }
+  return 'This is your best voyage so far.';
+}
+/** What the player really saw: the towns, their own names beside the real ones, and spacecraft near the track. */
+function sights() {
+  const out = [], t = drawn.track;
+  for (const s of ship.sightings) {
+    const lat = world.coastLat[s.vertex], lon = world.coastLon[s.vertex];
+    if (!game.names[s.id] || !names.length) continue;
+    const near = names.map(([name, a, b, wide]) => [name, kmBetween(lat, lon, a, b), wide / 2]).sort((a, b) => a[1] - b[1]);
+    out.push(`${game.names[s.id]} is near ${(near.find(([, km, half]) => km < half + 150) ?? near[0])[0]}.`);
+  }
+  for (const [name, year, a, b] of LANDERS) {
+    const km = Math.min(...t.lat.map((lat, k) => kmBetween(lat, t.lon[k], a, b)));
+    if (km > 300) continue;
+    out.push(`You ${km < 50 ? 'sailed right by' : `came within about ${Math.ceil(km / 50) * 50} km of`} the spot where ${name} landed in ${year}.`);
+    label('lander', `${name}, ${year}`, () => [a, b], () => end.reveal, 2);
+  }
+  if (flags.size) out.push(`The strange flags flew over ${[...flags].join(' and ')}, where Claude runs the chart room.`);
+  for (const [name, a, b] of names) if (FAMOUS.includes(name)) label('real', name, () => [a, b], () => end.reveal, 5);
+  return out;
+}
+let seenThere = null;
 function showEnd(change) {
   Object.assign(end, change);
   for (const b of document.querySelectorAll('[data-show]')) b.setAttribute('aria-pressed', String(b.dataset.show === end.show));
@@ -439,12 +528,17 @@ function showEnd(change) {
   $('reveal').setAttribute('aria-pressed', String(end.reveal));
   if (change.reveal) {
     $('truth').hidden = false;
+    seenThere ??= sights();
+    const errors = drawn.track.lon_err, worst = errors.reduce((a, x, k) => (Math.abs(x) > Math.abs(errors[a]) ? k : a), 0);
     $('really')?.remove();
     const [lat, lon] = world.ports[game.harbour], half = Math.round(lon) % 360;
     $('truth').replaceChildren(el('h2', '', 'You were on Mars'),
       ...(unknown() ? [el('p', '', `You set out from ${Math.round(lat)}° north, ${half > 180 ? `${360 - half}° west` : `${half}° east`} on the real map.`)] : []),
+      el('p', '', `Your guess was worst on day ${Math.floor(drawn.track.hour[worst] / DAY)}, ${Math.abs(errors[worst]).toFixed(1)}° too far ${errors[worst] < 0 ? 'west' : 'east'}.`),
+      ...(seenThere.length ? [el('ul')] : []),
       el('p', '', 'The land is the real surface of Mars, measured from orbit. The sea is filled to a shoreline that some scientists see there and others dispute. The swift moon is Phobos. The currents, the winds, the fog and your ship are invented.'),
       el('p', 'soft', `Every distance your crew told you was ${world.told} times the real one, so that the size of the world would not give it away. The scores are in real kilometers.`));
+    for (const line of seenThere) $('truth').querySelector('ul').append(el('li', '', line));
   }
 }
 for (const b of document.querySelectorAll('[data-show]')) b.addEventListener('click', () => showEnd({ show: b.dataset.show }));
@@ -485,6 +579,10 @@ function frame(nowMs) {
     camera.position.normalize().lerp(gaze.to, k).normalize().multiplyScalar(to);
     if (camera.position.clone().normalize().distanceTo(gaze.to) < 0.002 && Math.abs(to - gaze.distance) < 0.01 && !sailing) gaze = null;
   }
+  if (ship) {
+    const [lat, lon] = sailing ? placeAt(time) : here(), on = look.uDoubt.value;
+    on.set(lat, lon, on.z + ((sailing ? doubt(time, lat) : doubt()) - on.z) * (still ? 1 : 1 - Math.exp(-dt * 5)), end.home ? 0 : 1);
+  }
   const spot = ship && !sailing && !end.home ? project(...here()) : null;
   stage.draw(dt, { time, still, live: true, clear: spot?.[2] ? [spot[0], spot[1], reach() + 34] : null, shown: (group) => (group === 'others' ? Number(end.others) : 1),
     want: { round: end.home ? 3 : 0, charted: end.home && end.show === 'charted' ? 1 : 0, truth: end.show === 'truth' ? 1 : 0, reveal: end.reveal ? 1 : 0 } });
@@ -502,6 +600,7 @@ try {
   $('loading').textContent = 'The ocean did not load. Reload the page to try again.';
   throw error;
 }
+const PORTS = Object.keys(world.ports);
 expedition().catch(() => {});
 $('loading').remove();
 for (const [port, [lat]] of Object.entries(world.ports)) {
@@ -522,4 +621,14 @@ if (before?.orders.length) {
   $('continue').textContent = before.orders.length >= ORDERS ? `See the ${before.ship}’s chart again` : `Sail on in the ${before.ship}`;
   $('continue').addEventListener('click', () => { game = { ...game, ...before }; begin(); });
 }
+// a dare: #dare=start.seed.km, with .moon when the friend had help
+const [, start, seed, km, moon] = location.hash.match(/^#dare=([0-4])\.(\d{1,10})\.(\d{1,5})(\.moon)?$/) ?? [];
+if (seed && Number(seed) < 2 ** 32) {
+  const harbour = [...PORTS, UNKNOWN][start], b = el('button', 'main', 'Take the dare');
+  b.type = 'button';
+  b.addEventListener('click', () => { game = { ...game, harbour, seed: Number(seed), dare: { km: Number(km), moon: Boolean(moon) } }; begin(); });
+  $('dare').append(el('p', '', `A friend dares you. They set out from ${harbour === UNKNOWN ? 'somewhere unknown' : harbour} and placed ${number(km)} km of coast${moon ? ', with help from the moon' : ''}. You get the same shore, sky and luck.`), b);
+  $('dare').hidden = false;
+}
+addEventListener('hashchange', () => location.reload());  // a dare pasted into a page that is already open
 window.game = { get state() { return game; }, get ship() { return ship; }, get options() { return options; }, end, camera };

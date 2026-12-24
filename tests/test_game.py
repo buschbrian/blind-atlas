@@ -89,3 +89,10 @@ def test_a_start_somewhere_unknown_is_a_place_to_sail_from(world):
     assert min(x["km"] for x in legs) > 60  # no ship is caught in a bay
     assert np.median([x["off"] for x in legs]) < 15  # the button names the way the ship sets out
     assert np.percentile([x["off"] for x in legs], 95) < 45
+
+
+def test_the_famous_names_are_on_the_list():
+    names = {n[0]: n[1:] for n in json.loads((ROOT / "viewer" / "data" / "names.json").read_text())}
+    famous = (ROOT / "viewer" / "play.js").read_text().split("const FAMOUS = [")[1].split("]")[0].replace("\n", "").replace("'", "").split(",")
+    assert len(famous) > 10 and all(f.strip() in names for f in famous)
+    assert names["Olympus Mons"] == [18.65, 226.2, 610]

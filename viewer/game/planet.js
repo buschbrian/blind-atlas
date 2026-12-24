@@ -70,12 +70,12 @@ const TINTS = ['night', 'dusk', 'cloud', 'low', 'land', 'high', 'deep', 'sea', '
 export function surface(seen) {
   return (shared, truthMap) => new THREE.ShaderMaterial({
     uniforms: { ...shared, map: { value: truthMap }, uSeen: { value: seen.texture }, uClock: { value: 0 }, uGrid: { value: 0 },
-      uHome: { value: 0 }, uAir: { value: new THREE.Vector4(...AIR.map((k) => SKIES[0][k])) },
+      uHome: { value: 0 }, uDoubt: { value: new THREE.Vector4() }, uAir: { value: new THREE.Vector4(...AIR.map((k) => SKIES[0][k])) },
       ...Object.fromEntries(TINTS.map((k) => [k, { value: new THREE.Vector3(...SKIES[0][k]) }])) },
     vertexShader: `varying vec3 p; varying vec3 n; varying vec3 eye;
       void main() { p = position; n = normalMatrix * normal; vec4 v = modelViewMatrix * vec4(position, 1.); eye = -v.xyz; gl_Position = projectionMatrix * v; }`,
     fragmentShader: `uniform sampler2D map, uSeen; uniform float uReveal, uGrid, uTime, uClock, uHome;
-      uniform vec3 night, dusk, cloud, low, land, high, deep, sea, shoal, rim, sun; uniform vec4 uAir;
+      uniform vec3 night, dusk, cloud, low, land, high, deep, sea, shoal, rim, sun; uniform vec4 uAir, uDoubt;
       varying vec3 p; varying vec3 n; varying vec3 eye;
       float hash(vec3 x) { x = fract(x * .3183099 + .1) * 17.; return fract(x.x * x.y * x.z * (x.x + x.y + x.z)); }
       float noise(vec3 x) {
@@ -141,6 +141,10 @@ export function surface(seen) {
           float curtain = smoothstep(-16., 2., ring) * (1. - smoothstep(6., 22., ring)) * pow(smoothstep(.30, .68, fold), 2.);
           col += mix(vec3(.05, .62, .34), vec3(.30, .16, .62), smoothstep(4., 18., ring)) * curtain * .75 * uAir.w * (1. - uReveal);
         }
+        // how far east or west the ship could really be: a gold smudge around the place the crew believes in
+        vec2 off = vec2((abs(mod(lon - uDoubt.y + 180., 360.) - 180.)) / max(uDoubt.z, .01), (lat - uDoubt.x) / .6);
+        float doubt = length(off), thin = max(fwidth(doubt), .001);
+        col = mix(col, vec3(1., .74, .30), (.26 * (1. - smoothstep(.2, 1., doubt)) + .75 * (1. - smoothstep(thin * .6, thin * 1.6, abs(doubt - 1.)))) * uDoubt.w);
         col += mix(rim, vec3(.16, .42, .58), uReveal) * pow(1. - facing, 3.) * .6 * light * (1. - .6 * uReveal);
         gl_FragColor = vec4(col, 1.);
         #include <colorspace_fragment>

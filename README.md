@@ -17,7 +17,7 @@ to see who drew it and why it sits where it does.
 With the same server running, open http://127.0.0.1:8795/play.html. Pick a ship and one of the four harbours, or start
 somewhere unknown: a random shore, under a different sky each time. Then each tap on an arrow is one order, and you have
 twelve. Fog covers the planet and clears where you sail. The page says where you were only at the end. It needs no AI
-calls, and your voyage is saved in the browser.
+calls, and your voyage is saved in the browser. At the end you can copy a link that dares a friend to start where you did.
 
 ## Run it
 
@@ -33,7 +33,8 @@ stopped.
 The first two runs, `first-light` and `late-table`, had four captains and simpler rules. The globe still shows them, but
 the current code cannot replay them. To do that, check out the tag `first-two-runs`.
 
-If the world changes, run `uv run python -m sim.pack` to write the game's copy of it.
+If the world changes, run `uv run python -m sim.pack` to write the game's copy of it. `uv run python -m sim.names` writes
+the list of real place names again.
 
 ## Check it
 

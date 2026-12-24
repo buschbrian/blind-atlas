@@ -131,6 +131,7 @@ These are median east-west errors along the coast. Both runs use the same world 
 
 ![A voyage in progress](pictures/game-at-sea.png)
 ![A voyage from somewhere unknown, under a pink sky](pictures/game-unknown.jpg)
+![The gold ring of doubt around the ship, under a green aurora](pictures/game-ring.jpg)
 
 - `sim/pack.py` packs the world into `viewer/data/world.bin`, 2.6 MB. `viewer/game/` is a copy of the ship in JavaScript.
   `tests/test_game.py` sails the same orders in Python and JavaScript, without luck, and fails if they part.
@@ -158,6 +159,16 @@ These are median east-west errors along the coast. Both runs use the same world 
   every ship sails at the same point in the moon's round. The ranking says when a player had that help, because the AI
   captains did not. It is strong help, though not exact: the tables stay within about one degree, except Ostrel's, which
   is about four degrees off by the last day.
+- The gold ring around the ship is how far east or west it could really be. Its size is fitted to simulated voyages and
+  holds about four times in five. A look at the home harbour or the moon shrinks it. It believes the chart room's moon
+  table, so at Ostrel, whose table is wrong, it is too small: there it held 38% of the time with the moon's help.
+- At the end the player's own names are set beside real ones. `sim/names.py` writes `viewer/data/names.json` from the
+  public USGS list of names approved by the IAU: 336 places in the north, 60 km or wider. "Near" means the closest center
+  among places that reach to within 150 km. The six landing sites are typed in from public lists, which differ by up to
+  about 40 km, so distances to them are rounded up to 50 km.
+- "Dare a friend" copies a link with the start, the seed and the score. The friend gets the same shore, sky and luck.
+  Nothing checks the score in the link.
+- The best score stays in the player's browser.
 - A voyage is its harbour, its seed and its orders. The same three always give the same voyage in the same browser.
 - The true map is in the page, so a determined player can look at it.
 
