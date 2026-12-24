@@ -243,7 +243,8 @@ is worked out in the browser from files in `viewer/data/`. The address holds the
   They keep their true size on the smaller planet, measured out from their middle, so they bend a little.
 - The time, the season and where the Sun stands are NASA's
   [Mars24 algorithm](https://www.giss.nasa.gov/tools/mars24/help/algorithm.html) (Allison and McEwen 2000). An hour is a 24th
-  of a Martian day.
+  of a Martian day. The Sun's latitude leaves out the algorithm's last 0.25 degree term, which turns it into the other kind of
+  latitude: the terrain map counts latitude from the center of the planet.
 - Earth's place in the sky is from JPL's [approximate positions of the planets](https://ssd.jpl.nasa.gov/planets/approx_pos.html),
   table 1.
 - Phobos is 22.2 km wide, 9,376 km from the center of Mars, on an orbit tilted by 1.08 degrees. Its size is given where it stands
