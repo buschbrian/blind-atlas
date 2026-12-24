@@ -140,7 +140,10 @@ def test_bringing_it_back_takes_every_century():
     assert 11 < today["floor"] < 14  # mbar on the floor of Hellas
     assert cap["now"]["air"] == 12  # Jakosky and Edwards 2018: the polar cap doubles the air
     assert study["now"]["warm"] == 30  # Ansari and others 2024
-    assert 60 < five["floor"] < 70  # a study of a warm Mars (arXiv 2611.13321): about five times today's air clears 63 mbar in Hellas
+    assert 63 <= five["floor"] < 70  # a study of a warm Mars (arXiv 2611.13321): about five times today's air clears 63 mbar in Hellas
+    assert five["km2"] == 0  # thick enough there, but colder than the South Pole
+    dry, wet = js["cases"]["dry"], js["cases"]["wet"]
+    assert dry["now"]["air"] == wet["now"]["air"] and 0 < wet["km2"] < 0.6 * dry["km2"]  # a sea is not open ground
     # the puzzle: all four harbours can be saved, but only with all twelve centuries
     assert js["four"] and all(len(p["done"]) == 12 for p in js["four"])
     assert all(p["done"].count("rods") == 4 and p["now"]["water"] == 1 for p in js["four"])

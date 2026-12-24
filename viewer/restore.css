@@ -4,9 +4,12 @@
 #jobs b { color: var(--gold); font-weight: 650; font-variant-numeric: tabular-nums; }
 #jobs small { grid-column: 1 / -1; color: #b4c2ca; font-size: 12px; font-weight: 400; line-height: 1.35; }
 #jobs button:disabled { opacity: 0.45; cursor: default; background: none; }
+#undo { width: 100%; margin: 0 0 12px; }
 #towns { margin: 4px 0 14px; }
+#towns .needs td { color: #b4c2ca; border-bottom: 1px solid rgba(160, 200, 215, 0.18); }
+#towns .needs td:first-child { text-align: left; padding-left: 0; }
 #towns tr.alive th, #towns tr.alive td { color: var(--gold); font-weight: 650; }
-#where { grid-template-columns: 0.8fr 1fr 1.3fr; margin-bottom: 8px; }
+#where { grid-template-columns: 1fr 0.9fr 1.2fr; margin-bottom: 8px; }
 #work ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
 #work li { padding: 6px 0; border-top: 1px solid rgba(160, 200, 215, 0.14); }
 #done .main { margin: 4px 0 8px; }
@@ -21,6 +24,6 @@
   #panel:has(#work:not([hidden])) { max-height: 52%; }
   #jobs { grid-template-columns: 1fr 1fr; }
   #jobs button { font-size: 13px; padding: 8px 10px; }
-  #jobs small { display: none; }
+  #jobs button { grid-template-columns: 1fr; align-content: start; }
   #key { right: 8px; bottom: auto; top: 52px; width: 200px; }
 }

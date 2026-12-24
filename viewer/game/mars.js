@@ -2,7 +2,7 @@
 // one in climate.js, worked out again at every pixel.
 
 import * as THREE from '../three/three.module.js';
-import { BOIL_MBAR, OPEN_K, planet, POLE_K } from './climate.js';
+import { BOIL_MBAR, EQUATOR_K, MEAN_K, OPEN_K, planet, POLE_DROP, POLE_K, SCALE, ZERO_KM } from './climate.js';
 
 /** Heights in km above the shoreline, south row first. */
 function heights({ z, rows, cols, stepM }) {
@@ -40,22 +40,22 @@ export function living(world) {
         float km = textureGrad(uGround, uv, vec2(0.), vec2(0.)).r, tone = sqrt(dot(real, vec3(.3, .5, .2))), rough = puff(q * 40., 4) - .47;
 
         // the climate, as in climate.js
-        float kelvin = 224. - 45. * q.y * q.y + uWarm, mbar = uAir * exp((3.792 - km) / (188.9 * (209. + uWarm) / 3710.));
+        float kelvin = ${EQUATOR_K}. - ${POLE_DROP}. * q.y * q.y + uWarm, mbar = uAir * exp((${ZERO_KM} - km) / (${SCALE} * (${MEAN_K}. + uWarm) / 3710.));
 
         // the sea floor, and what stands on it
         float blue = smoothstep(-.02, .05, real.b - real.r), stands = -km - uDrop, wet = blue * smoothstep(-.012, .012, stands);
         vec3 land = mix(real, mix(vec3(.10, .028, .014), vec3(.50, .20, .10), smoothstep(.10, .75, tone)), blue);
-        float frost = smoothstep(184., 179., kelvin - uWarm * .7 + rough * 9.);  // the caps, much as they are today, gone after 30 degrees
+        float frost = 1. - smoothstep(179., 184., kelvin - uWarm * .7 + rough * 9.);  // the caps, much as they are today, gone after 30 degrees
         land = mix(land, vec3(.78, .80, .82) * (.55 + .6 * tone), frost * .9);
         vec3 water = real + vec3(.03, .16, .17) * (1. - smoothstep(0., .5, stands)) * min(uDrop * 4., 1.);
-        float ice = smoothstep(${OPEN_K}. + .8, ${OPEN_K}. - .8, kelvin + rough * 3.), crack = smoothstep(.035, .0, abs(puff(q * 26., 4) - .47));
+        float ice = 1. - smoothstep(${OPEN_K}. - .8, ${OPEN_K}. + .8, kelvin + rough * 3.), crack = 1. - smoothstep(.0, .035, abs(puff(q * 26., 4) - .47));
         water = mix(water, vec3(.44, .54, .60) * (.80 + .35 * tone) - crack * vec3(.22, .16, .12), ice);
 
         // open ground: no sealed suit, and no colder than the South Pole
         float open = smoothstep(-.6, .6, mbar - ${BOIL_MBAR}.) * smoothstep(-.4, .4, kelvin - ${POLE_K}.) * (1. - wet);
         land = mix(land, vec3(.10, .34, .13) * (.45 + 1.5 * tone), open * .72);
         float edge = 1. - smoothstep(0., max(fwidth(mbar), .001) * 1.4, abs(mbar - ${BOIL_MBAR}.));
-        land = mix(land, vec3(.75, 1., .62), edge * smoothstep(-.4, .4, kelvin - ${POLE_K}.) * .55 * smoothstep(.12, .02, wide));
+        land = mix(land, vec3(.75, 1., .62), edge * smoothstep(-.4, .4, kelvin - ${POLE_K}.) * .55 * (1. - smoothstep(.02, .12, wide)));
         vec3 ground = mix(land, water, wet) * light * 1.25;
         ground += wet * (1. - ice) * vec3(.75, .95, 1.) * pow(max(dot(reflect(-L, N), V), 0.), 46.) * .14;
 
@@ -64,7 +64,8 @@ export function living(world) {
         vec3 airs = ramp(vec3(.045, .02, .06), vec3(.26, .07, .16), vec3(.75, .33, .16), vec3(1., .88, .60), clamp(log(max(mbar, 1.) / 2.) / log(95.), 0., 1.));
         airs = mix(airs, vec3(.75, 1., .62), edge * .9);
         vec3 warms = ramp(vec3(.03, .05, .20), vec3(.13, .30, .52), vec3(.70, .62, .48), vec3(.85, .25, .08), clamp((kelvin - 175.) / 125., 0., 1.));
-        warms = mix(warms, vec3(1.), max(1. - smoothstep(0., fwidth(kelvin) * 1.4, abs(kelvin - ${OPEN_K}.)), 1. - smoothstep(0., fwidth(kelvin) * 1.4, abs(kelvin - ${POLE_K}.))) * .8);
+        float line = max(fwidth(kelvin), .001) * 1.4;  // flat at the equator, where a width of nothing is undefined
+        warms = mix(warms, vec3(1.), max(1. - smoothstep(0., line, abs(kelvin - ${OPEN_K}.)), 1. - smoothstep(0., line, abs(kelvin - ${POLE_K}.))) * .8);
         ground = mix(ground, airs * relief * (.55 + .5 * light), uView.x);
         ground = mix(ground, warms * relief * (.55 + .5 * light), uView.y);
 

@@ -213,9 +213,10 @@ From published work:
   that Mars cannot be terraformed with today's technology. The game is far more generous.
 - Warming dust is from Ansari and others (2024): 30 liters a second would warm Mars by about 30 °C. Two centuries of it in the
   game make 30. More than that goes past the study.
-- At 63 mbar water no longer boils at body temperature. A 2025 preprint on a warm Mars (arXiv 2611.13321) says that Hellas
-  reaches this at about five times today's air, and the game agrees. It treats that as the point where sealed suits are no longer
-  needed. A plain oxygen mask is usually put at about 240 mbar, or 190 with oxygen under pressure.
+- At 63 mbar water no longer boils at body temperature. A 2026 preprint on a warm Mars (Braude and others, arXiv 2611.13321) says that Hellas
+  reaches this at about five times today's air, and the game agrees. The game counts that as the point where a
+  sealed suit is no longer needed, which is generous: breathing takes about 190 mbar with oxygen under pressure, or 240 with a
+  plain mask, and Mars does not seem to have the gas for either. The page says so.
 - -49 °C is the yearly average at the South Pole. -16 °C is that of Resolute in Arctic Canada, where the sea ice breaks up in some
   summers and not in others.
 - Mars's own ice is the 34 m of Carr and Head (2015), 38% of this sea. The rest comes from Europa in two loads.

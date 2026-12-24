@@ -23,7 +23,7 @@ const look = (now) => {
 let floor = 0;
 for (let k = 0; k < world.z.length; k++) if (world.z[k] < world.z[floor]) floor = k;
 const all = plans.map(judge), full = all.filter((p) => p.done.length === TURNS);
-const cases = { today: [], cap: ["cap"], study: ["rods", "rods"], five: ["cap", "soil", "soil"] };
+const cases = { today: [], cap: ["cap"], study: ["rods", "rods"], five: ["cap", "soil", "soil"], dry: ["rods", "rods", "rods", "rods", "cap", "soil", "soil", "soil", "soil"], wet: ["rods", "rods", "rods", "rods", "cap", "soil", "soil", "soil", "soil", "melt", "ship", "ship"] };
 console.log(JSON.stringify({
   plans: full.length, saved: [0, 1, 2, 3, 4].map((n) => all.filter((p) => p.alive.length === n).length), fullSaved: [0, 1, 2, 3, 4].map((n) => full.filter((p) => p.alive.length === n).length),
   four: all.filter((p) => p.alive.length === 4), most: full.reduce((a, b) => (b.km2 > a.km2 ? b : a)),

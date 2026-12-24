@@ -2,7 +2,10 @@
 // the climate is a sketch of a few lines. docs/design.md says which numbers come from where.
 
 export const TURNS = 12, BOIL_MBAR = 63, POLE_K = 224, OPEN_K = 257;
-const TODAY_MBAR = 6, ZERO_KM = 3.792;  // the shoreline lies this far below the zero of the elevation map
+// the sketch: yearly average at the equator, how much colder the poles are, the average that sets how fast air thins, and how
+// far the shoreline lies below the zero of the elevation map. mars.js puts the same numbers in its shader
+export const EQUATOR_K = 224, POLE_DROP = 45, MEAN_K = 209, ZERO_KM = 3.792, SCALE = 188.9;
+const TODAY_MBAR = 6;
 
 /** What a century of work can do. limit is how often there is anything left to do. */
 export const WORK = {
@@ -25,9 +28,9 @@ export function planet(done) {
 }
 
 /** Yearly average temperature in kelvin. */
-export const warmth = (lat, { warm }) => 224 - 45 * Math.sin(lat * Math.PI / 180) ** 2 + warm;
+export const warmth = (lat, { warm }) => EQUATOR_K - POLE_DROP * Math.sin(lat * Math.PI / 180) ** 2 + warm;
 /** How many km of height it takes for the air to thin by a factor e. Warm air reaches higher. */
-export const scaleKm = ({ warm }) => 188.9 * (209 + warm) / 3710;
+export const scaleKm = ({ warm }) => SCALE * (MEAN_K + warm) / 3710;
 /** Pressure in mbar at a height in km above the shoreline. */
 export const pressure = (km, now) => now.air * Math.exp((ZERO_KM - km) / scaleKm(now));
 

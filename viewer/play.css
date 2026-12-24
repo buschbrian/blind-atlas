@@ -82,4 +82,5 @@ summary { cursor: pointer; font-weight: 600; font-size: 13px; }
   #panel:has(#choose:not([hidden])) { max-height: 70%; }
   #ships { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; }
   #controls { left: 8px; }
+  #problem { left: 16px; right: 16px; }
 }
