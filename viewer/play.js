@@ -561,6 +561,10 @@ function offerRefill() {
     'The Hellas basin in the south lies even lower, but nothing joins it to this sea. It would take 5.5 million km³ more.']) list.append(el('li', '', line));
   more.append(el('summary', '', 'What it would take'), list, el('p', 'soft', 'These are rough sums. They take the simplest direct route and lose nothing on the way.'));
   $('refill').append(el('p', '', `This sea holds ${(refill.volume / 1e6).toFixed(1)} million cubic kilometers. Jupiter’s icy moon Europa has about 200 times as much. What if you shipped it in?`), b, more);
+  const next = el('p'), link = el('a', '', 'Bring it back');
+  link.href = 'restore.html';
+  next.append('Want to do the whole job? ', link, ': air, warmth and water, in twelve centuries.');
+  $('refill').append(next);
   $('refill').hidden = false;
 }
 

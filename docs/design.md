@@ -191,6 +191,41 @@ These are median east-west errors along the coast. Both runs use the same world 
 - A voyage is its harbour, its seed and its orders. The same three always give the same voyage in the same browser.
 - The true map is in the page, so a determined player can look at it.
 
+## Bring It Back
+
+`viewer/restore.html` is a second, smaller game. The four harbours have lost their sea and the player has twelve centuries of
+work to bring it back. Only the revealed ending of the game links to it, because it names Mars. That anyone lived there is
+invented, and the page says so.
+
+- `viewer/game/climate.js` holds the rules and `viewer/game/mars.js` draws the same climate at every pixel. The order of the
+  work does not matter, only the mix.
+- A harbour lives when the sea has reached its anchorage, the yearly average there is at least -16 °C, and its shore has 63
+  millibars. Of the 233 ways to spend all twelve centuries, 10 save all four harbours, and no shorter plan does.
+  `tests/restore.mjs` tries every one.
+- With no water and all the gas, nearly all of Mars passes 63 millibars instead. That is the other way to play.
+
+From published work:
+
+- Heights are NASA MOLA. Air is 6 mbar at zero elevation and thins with height, by a factor e every 188.9 T / 3.71 meters, where
+  T is the global average temperature in kelvin.
+- Gas is from Jakosky and Edwards (2018): the polar cap brings the air to about 12 mbar, the soil could give up to 40 if all of it
+  were dug up 100 m deep, and carbonate rock no more than about 50. They count only about 20 mbar as within reach, and conclude
+  that Mars cannot be terraformed with today's technology. The game is far more generous.
+- Warming dust is from Ansari and others (2024): 30 liters a second would warm Mars by about 30 °C. Two centuries of it in the
+  game make 30. More than that goes past the study.
+- At 63 mbar water no longer boils at body temperature. A 2025 preprint on a warm Mars (arXiv 2611.13321) says that Hellas
+  reaches this at about five times today's air, and the game agrees. It treats that as the point where sealed suits are no longer
+  needed. A plain oxygen mask is usually put at about 240 mbar, or 190 with oxygen under pressure.
+- -49 °C is the yearly average at the South Pole. -16 °C is that of Resolute in Arctic Canada, where the sea ice breaks up in some
+  summers and not in others.
+- Mars's own ice is the 34 m of Carr and Head (2015), 38% of this sea. The rest comes from Europa in two loads.
+
+Our own sketch:
+
+- The yearly average is 224 K at the equator and 179 K at the poles, close to the range of published climate maps. Warming is
+  the same everywhere. Each added millibar of CO₂ warms by 0.3 °C.
+- Clouds, frost, dust storms, the loss of water to the air, and the weight of the sea are left out or only drawn.
+
 ## The record
 
 Every question and answer goes into `runs/<name>/ledger.jsonl`. A replay uses the ledger and makes no calls. If the

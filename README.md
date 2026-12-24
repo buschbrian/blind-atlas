@@ -8,6 +8,9 @@ east they are. Four rival chart rooms, also AI, decide what to believe, and a gl
 [watch the AI captains' expedition](https://buschbrian.github.io/blind-atlas/). Take the ship first: the expedition and
 the rest of this page give away the ending.
 
+When you know where you were, [bring it back](https://buschbrian.github.io/blind-atlas/restore.html): twelve centuries to give
+the harbours their sea again. It gives away the ending too.
+
 ## See it on your own computer
 
     python3 -m http.server 8795 --bind 127.0.0.1 --directory viewer
