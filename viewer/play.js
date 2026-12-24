@@ -1,6 +1,7 @@
 import { correct, DAY, doubtAt, forGlobe, grade, landfall, luck, ORDERS, Voyage } from './game/voyage.js';
 import { bearing, KM_PER_DEG, kmBetween, loadWorld, mod, step } from './game/world.js';
-import { Seen, SKIES, sky, surface } from './game/planet.js';
+import { depthMap, Seen, SKIES, sky, surface } from './game/planet.js';
+import { Refill } from './game/refill.js';
 import { $, at, correction, createGlobe, el, rad } from './globe.js';
 
 const SAVE = 'blind-atlas-voyage-2', LAST_SKY = 'blind-atlas-sky', BEST = 'blind-atlas-best', UNKNOWN = 'Somewhere unknown', DAYS = 6, NEAR = 1.85, CREAM = '#ffe9c4';
@@ -449,6 +450,9 @@ async function goHome() {
   const truth = sec('');
   truth.id = 'truth';
   truth.hidden = true;
+  const bill = sec('How much water is that?');
+  bill.id = 'refill';
+  bill.hidden = true;
   const rivals = sec(`${rank === 1 ? 'You beat all eight AI captains' : `You came ${PLACES[rank]} of nine`}${game.asked ? ', with help from the moon' : ''}`), t = el('table'), top = row(['', 'Coast drawn', 'In the right place'], 'th');
   t.append(top, ...list.map((x) => {
     const tr = row(['', `${number(x.seen)} km`, `${number(x.right)} km`], 'td'), name = el('th');
@@ -516,6 +520,50 @@ function sights() {
   for (const [name, a, b] of names) if (FAMOUS.includes(name)) label('real', name, () => [a, b], () => end.reveal, 5);
   return out;
 }
+
+// where the water could come from
+
+let refill = null, pour = null;
+/** Fill the sea to a share of its water, on the globe and on the bill. */
+function fill(share) {
+  const { km3, europa, years } = refill.bill(share), words = [(km3 / 1e6).toFixed(1), `${(europa * 100).toFixed(2)}%`, number(Math.round(years / 10) * 10)];
+  look.uDrop.value = share < 1 ? refill.drop(share) : 0;
+  $('poured').value = share * 100;
+  $('poured').setAttribute('aria-valuetext', `${words[0]} million cubic kilometers delivered after ${words[2]} years`);
+  $('bill').querySelectorAll('dd').forEach((dd, k) => { dd.textContent = words[k]; });
+}
+function offerRefill() {
+  if (refill) return;
+  refill = new Refill(world);
+  const b = el('button', 'main', 'Refill it from Europa'), more = el('details'), list = el('ul');
+  b.type = 'button';
+  b.addEventListener('click', () => {
+    look.uDepth.value = depthMap(refill, world.cols, world.rows);
+    const slide = el('input'), table = el('dl');
+    Object.assign(slide, { id: 'poured', type: 'range', min: 0, max: 100, step: 0.5 });
+    slide.setAttribute('aria-label', 'How much of the water has arrived');
+    slide.addEventListener('input', () => { pour = null; if (!end.reveal) showEnd({ reveal: true }); fill(slide.value / 100); });
+    table.id = 'bill';
+    for (const name of ['Million km³', 'Europa’s water', 'Years so far']) { const d = el('div'); d.append(el('dt', '', name), el('dd')); table.append(d); }
+    b.replaceWith(slide, table, el('p', 'soft', 'The years are at the flow of two Amazon Rivers, day and night. Drag to fill or drain the sea.'));
+    if (!end.reveal) showEnd({ reveal: true });
+    turnTo(48, 125, innerWidth <= 760 ? 4.6 : 3.9);
+    pour = still ? null : 0;
+    fill(0);
+    slide.focus({ preventScroll: true });
+  });
+  for (const line of ['Mining: take the top 450 m of ice off all of Europa, or far more if the rockets burn it as fuel.',
+    'The trip: about 3 years one way. The planets line up for it every 2.2 years.',
+    'Energy: at least 430,000 years of all the energy people use today.',
+    'Landing: ice would hit at nearly 8 km a second and turn to steam.',
+    'Then it would freeze. The air on Mars is too thin and cold to keep a sea.',
+    'Mars may have a head start: by one estimate, the ice near its surface could fill more than a third of this sea.',
+    'The Hellas basin in the south lies even lower, but nothing joins it to this sea. It would take 5.5 million km³ more.']) list.append(el('li', '', line));
+  more.append(el('summary', '', 'What it would take'), list, el('p', 'soft', 'These are rough sums. They take the simplest direct route and lose nothing on the way.'));
+  $('refill').append(el('p', '', `This sea holds ${(refill.volume / 1e6).toFixed(1)} million cubic kilometers. Jupiter’s icy moon Europa has about 200 times as much. What if you shipped it in?`), b, more);
+  $('refill').hidden = false;
+}
+
 let seenThere = null;
 function showEnd(change) {
   Object.assign(end, change);
@@ -535,6 +583,7 @@ function showEnd(change) {
       el('p', '', 'The land is the real surface of Mars, measured from orbit. The sea is filled to a shoreline that some scientists see there and others dispute. The swift moon is Phobos. The currents, the winds, the fog and your ship are invented.'),
       el('p', 'soft', `Every distance your crew told you was ${world.told} times the real one, so that the size of the world would not give it away. The scores are in real kilometers.`));
     for (const line of seenThere) $('truth').querySelector('ul').append(el('li', '', line));
+    offerRefill();
   }
 }
 for (const b of document.querySelectorAll('[data-show]')) b.addEventListener('click', () => showEnd({ show: b.dataset.show }));
@@ -578,6 +627,11 @@ function frame(nowMs) {
   if (ship) {
     const [lat, lon] = sailing ? placeAt(time) : here(), on = look.uDoubt.value;
     on.set(lat, lon, on.z + ((sailing ? doubt(time) : doubt()) - on.z) * (still ? 1 : 1 - Math.exp(-dt * 5)), end.home ? 0 : 1);
+  }
+  if (pour !== null) {
+    pour = Math.min(pour + dt / 14, 1);
+    fill(pour);
+    if (pour === 1) pour = null;
   }
   const spot = ship && !sailing && !end.home ? project(...here()) : null;
   const covers = end.home ? [...$('controls').children].map((c) => c.getBoundingClientRect()) : [];

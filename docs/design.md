@@ -168,6 +168,19 @@ These are median east-west errors along the coast. Both runs use the same world 
   public USGS list of names approved by the IAU: 336 places in the north, 60 km or wider. The game gives the place whose
   center is closest, and the distance when that is 250 km or more. The six landing sites are typed in from public lists,
   which differ by up to about 40 km, so distances to them are rounded up to 50 km.
+- After the reveal, the ending asks what it would take to refill the sea with ice from Europa, and lets the player drain and
+  fill it on the globe. `viewer/game/refill.js` measures the sea from the packed heights: 12.8 million km³. While it fills,
+  every basin stands at one level, which real water would not do until the basins join. The player's coast stays where it was.
+  The rest is rough sums:
+  - Europa's water is taken as 2.67 billion km³, twice Earth's oceans, which is NASA's figure for its ocean. The ice on top
+    adds more, so the shares shown are a little high. The sea is 0.48% of that, or
+    450 m of ice off the whole moon at 920 kg/m³. Burning hydrogen and oxygen made from the ice would take about four times more.
+  - The trip is a direct one between circular orbits in one plane: 3.1 years, with a window every 2.2 years. Leaving Europa's
+    surface and Jupiter takes 6.5 km/s, and the ice meets Mars at 7.7 km/s. Flybys of other moons could lower the first.
+  - The energy is only the motion of the ice at 6.5 km/s, 2.7 × 10²⁶ J, against 6.2 × 10²⁰ J a year of world energy use.
+  - Two Amazon Rivers carry 418,000 m³ a second, which takes about 970 years.
+  - Carr and Head (2015) put the water near Mars's surface at 34 m over the whole planet, 38% of this sea. Others dispute it.
+  - Hellas lies below the same shoreline but is cut off. The same terrain at 4 cells per degree gives it 5.5 million km³.
 - `viewer/trailer.html` is a trailer that plays like a video. It is drawn live by the game's own code, so what it shows is a
   real voyage. At three points the viewer picks the sky, the way and where the ship really is. It plays on by itself if
   nobody picks. Each sky has a start that goes well both ways, found by a search, and `tests/trailer.mjs` checks them. It
