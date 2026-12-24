@@ -163,7 +163,7 @@ function frame(dt) {
   if (mark !== stamped) { stamped = mark; clearFog(); }
 
   // what floats over the globe
-  const pin = (id, on, spot) => { const [x, y, front] = project(...spot); $(id).hidden = !on || !front; $(id).style.transform = `translate(${x}px, ${y}px)`; return [x, y]; };
+  const pin = (id, on, spot) => { const [x, y, front] = project(...spot); $(id).hidden = !on || !front; $(id).style.transform = `translate(${x}px, ${y}px)`; $(id).lastChild.style.marginLeft = `${clamp(x, 46, innerWidth - 46) - x}px`; };
   $('boat').toggleAttribute('hidden', !shown);
   if (shown) {
     const [x, y, front] = project(...here), a = placeAt(hour - 3), b = placeAt(hour + 3);
@@ -198,7 +198,7 @@ function controlsAt() {
   $('ring').hidden = open !== 'way' || done;
   for (const id of ['skies', 'aim']) $(id).classList.toggle('done', Boolean(done));
   const lost = document.activeElement === document.body || document.activeElement.closest('[hidden]');
-  if (keys && (open !== was || lost) && !done) (open === 'sky' ? $('skies').firstChild : open === 'way' ? $('ring').firstChild : open === 'guess' ? $('guess') : lost ? $('play') : null)?.focus({ preventScroll: true });
+  if (keys && (open !== was || lost) && !done && document.activeElement !== $('time')) (open === 'sky' ? $('skies').firstChild : open === 'way' ? $('ring').firstChild : open === 'guess' ? $('guess') : lost ? $('play') : null)?.focus({ preventScroll: true });
   was = open;
   $('clock').hidden = !open || done || (open === 'guess' && aimed);
   if (open) $('clock').firstChild.style.transform = `scaleX(${1 - (t - T[open]) / (T[GATES[open]] - T[open])})`;
