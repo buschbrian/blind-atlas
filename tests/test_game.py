@@ -131,6 +131,26 @@ def test_the_sea_refills_to_its_own_volume(world):
     assert 1 / 3 < 0.034 * 4 * np.pi * R_KM**2 / js["volume"] < 0.4
 
 
+def test_bringing_it_back_takes_every_century():
+    out = subprocess.run(["node", str(ROOT / "tests" / "restore.mjs")], capture_output=True, text=True, check=True)
+    js = json.loads(out.stdout)
+    # today's Mars, and the published points the sketch has to pass through
+    today, cap, study, five = (js["cases"][k] for k in ("today", "cap", "study", "five"))
+    assert today["now"] == {"air": 6, "warm": 0, "water": 0} and today["km2"] == 0
+    assert 11 < today["floor"] < 14  # mbar on the floor of Hellas
+    assert cap["now"]["air"] == 12  # Jakosky and Edwards 2018: the polar cap doubles the air
+    assert study["now"]["warm"] == 30  # Ansari and others 2024
+    assert 63 <= five["floor"] < 70  # a study of a warm Mars (arXiv 2611.13321): about five times today's air clears 63 mbar in Hellas
+    assert five["km2"] == 0  # thick enough there, but colder than the South Pole
+    dry, wet = js["cases"]["dry"], js["cases"]["wet"]
+    assert dry["now"]["air"] == wet["now"]["air"] and 0 < wet["km2"] < 0.6 * dry["km2"]  # a sea is not open ground
+    # the puzzle: all four harbours can be saved, but only with all twelve centuries
+    assert js["four"] and all(len(p["done"]) == 12 for p in js["four"])
+    assert all(p["done"].count("rods") == 4 and p["now"]["water"] == 1 for p in js["four"])
+    assert len(js["four"]) < 0.05 * js["plans"]
+    assert js["most"]["km2"] > 0.9 * 4 * np.pi * R_KM**2 and not js["most"]["alive"]  # the other way to play: land, no sea
+
+
 def test_the_famous_names_are_on_the_list():
     names = {n[0]: n[1:] for n in json.loads((ROOT / "viewer" / "data" / "names.json").read_text())}
     famous = (ROOT / "viewer" / "play.js").read_text().split("const FAMOUS = [")[1].split("]")[0].replace("\n", "").replace("'", "").split(",")

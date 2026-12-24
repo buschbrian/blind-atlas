@@ -7,12 +7,13 @@ const AMAZONS_KM3 = 2 * 209e3 * 3.156e7 / 1e9;  // what two Amazon Rivers carry 
 
 export class Refill {
   constructor(world) {
-    const { rows, cols, z, sea, stepM } = world, turn = 2 * Math.PI / cols;
+    const { rows, cols, z, sea, stepM } = world;
+    this.cellKm2 = (r) => R_KM ** 2 * 2 * Math.PI / cols * (Math.cos(r / rows * Math.PI) - Math.cos((r + 1) / rows * Math.PI));
     /** Depth below the shoreline in steps of stepKm, south row first, as a texture wants it. Zero on land. */
     this.depth = new Uint16Array(rows * cols);
     const areas = [];  // km2 of sea floor at each depth, in steps of the packed heights
     for (let r = 0; r < rows; r++) {
-      const area = R_KM ** 2 * turn * (Math.cos(r / rows * Math.PI) - Math.cos((r + 1) / rows * Math.PI));
+      const area = this.cellKm2(r);
       for (let c = 0, k = r * cols; c < cols; c++, k++) {
         if (z[k] >= 0 || !(sea[k >> 3] & (128 >> (k & 7)))) continue;
         this.depth[(rows - 1 - r) * cols + c] = -z[k];

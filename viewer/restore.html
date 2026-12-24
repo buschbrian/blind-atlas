@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Blind Atlas: bring it back</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230d3b48'/%3E%3Cpath d='M6 18q5-8 10-3t10-5' fill='none' stroke='%23ffe9c4' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="play.css">
+<link rel="stylesheet" href="restore.css">
+<script type="module" src="restore.js"></script>
+</head>
+<body>
+<canvas id="globe" aria-label="Mars. It changes with each century of work. Drag to turn it."></canvas>
+<div id="labels" class="revealed" aria-hidden="true"></div>
+
+<main id="panel">
+  <div id="choose">
+    <h1>Bring It Back</h1>
+    <p>The four harbours have lost their sea. You have twelve centuries to bring it back.</p>
+    <p>Each tap is a century of work on the real Mars. A harbour lives again when the sea reaches it, the ice opens in summer, and the air is thick enough to go without a sealed suit.</p>
+    <p id="loading" class="soft" role="status">Loading Mars.</p>
+    <button id="begin" class="main" type="button" hidden>Begin</button>
+    <p class="soft" id="story">The harbours are made up. Nobody has found any sign that anyone ever lived on Mars.</p>
+  </div>
+
+  <div id="work" hidden>
+    <div id="pips" role="img"></div>
+    <div aria-live="polite">
+      <h1 id="headline"></h1>
+      <p id="report"></p>
+    </div>
+    <div id="done" hidden></div>
+    <div id="jobs" role="group" aria-label="What to do this century"></div>
+    <button id="undo" type="button" hidden>Take back a century</button>
+    <table id="towns"></table>
+    <dl id="where">
+      <div><dt>Air</dt><dd id="air"></dd></div>
+      <div><dt>Warmer by</dt><dd id="warm"></dd></div>
+      <div><dt>Open ground</dt><dd id="open"></dd></div>
+    </dl>
+    <p class="soft" id="note">Air here is measured at zero height on Mars maps. The harbours lie 3.8 km lower, so theirs is thicker, and it thins a little as Mars warms. Earth has about 1,013 at sea level. Green on the globe is open ground, not plants: 63 millibars or more, and no colder than the South Pole.</p>
+    <details>
+      <summary>What is real here</summary>
+      <ul>
+        <li>The land and its heights were measured from orbit. Air is thickest in the lowest places, so they turn green first.</li>
+        <li>The warming dust is a 2024 proposal. Its models reach about 30° of warming. Going past two centuries of it is our guess.</li>
+        <li>Mars has only so much gas to give. The polar dry ice would about double its thin air. Forty millibars from the soil means digging up the whole planet, and fifty from the rock is about the most anyone can argue for.</li>
+        <li>Counting 63 millibars as enough to go without a sealed suit is generous. It is where water at body heat stops boiling, such as the wet of your mouth, eyes and lungs. To breathe, you would need oxygen pushed in under pressure at about 190 millibars, or a simple mask at about 240. Mars does not seem to have enough gas for either.</li>
+        <li>A plain sketch stands in for the climate. Real air, ice and seas would fight back in ways it leaves out.</li>
+      </ul>
+    </details>
+  </div>
+</main>
+
+<div id="controls" hidden>
+  <div class="group" role="group" aria-label="What the globe shows">
+    <button type="button" data-view="mars" aria-pressed="true">Mars</button>
+    <button type="button" data-view="air" aria-pressed="false">Air</button>
+    <button type="button" data-view="warmth" aria-pressed="false">Warmth</button>
+  </div>
+</div>
+<div id="key" hidden><i></i><span></span></div>
+<p id="problem" hidden></p>
+</body>
+</html>
