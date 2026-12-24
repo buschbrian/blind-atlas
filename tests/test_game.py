@@ -165,13 +165,31 @@ def test_standing_on_mars(world):
     assert s["gale"]["near"]["name"] == "Aeolis Mons"  # the mountain inside Gale: the smaller place wins
     assert s["hellas"]["near"]["origin"] == "Town in California, USA."  # the lowest crater on Mars is named Badwater
     assert "Marineris" not in s["far"]["near"]["name"]  # a canyon's length is not its width
-    assert s["seam"]["near"]["name"] == "Meridiani Planum" and s["seam"]["near"]["inside"]  # across 0 degrees east
-    assert all(d["long"]["hours"] == pytest.approx(12.33) for d in js["days"][:1])
+    assert s["canyon"]["near"]["name"] == "Coprates Chasma" and not s["canyon"]["near"]["inside"]
+    assert all(s[k]["near"]["name"] == "Meridiani Planum" and s[k]["near"]["inside"] for k in ("seam", "east"))  # both sides of 0 degrees
+    assert s["viking"]["near"]["name"] != "Xanthe Dorsa"  # listed with no size and a box 40 degrees wide
+    assert s["ring"]["near"]["name"] != "Tenuis Cavus"  # small, but listed as going all the way round
+    assert not s["range"]["near"]["inside"]  # a range of mountains is long, not round
+    assert js["days"][0]["long"]["hours"] == pytest.approx(12.33)
+    north, south = js["days"][1], js["days"][3]
+    assert all(north[k][j] == pytest.approx(south[k][j]) for k in north for j in north[k])
+    assert north["long"]["noon"] == pytest.approx(75.19) and north["long"]["hours"] == pytest.approx(15.51, abs=0.01)
     assert js["days"][2]["long"]["hours"] == pytest.approx(24.66) and js["days"][2]["short"]["hours"] == 0
+    assert js["phobos"][1]["up"] == pytest.approx(10.2, abs=0.1) and js["phobos"][2]["up"] < 1 and js["phobos"][1]["wide"] < 0.16
+    assert js["boils"][0] is None and 0 < js["boils"][1] < 0.1
     assert js["phobos"][3] is None and js["phobos"][0]["wide"] == pytest.approx(0.212, abs=0.003)  # about 2/5 of our Moon
     # five degrees each way on Earth, at its size and not Mars's
     assert js["utah"]["south"] == pytest.approx(444, rel=0.02) and js["utah"]["tall"] == pytest.approx(556, rel=0.02)
-    assert js["slice"][0] == 600 and js["slice"][1] < 100
+    assert js["atPole"] > 5  # an outline laid on the pole is still an outline
+    assert all(c["wide"] == 600 and c["points"] > 50 and c["rises"] > 0.1 for c in js["slice"])
+    assert js["overhead"]["up"] == pytest.approx(90, abs=1e-4)
+
+
+def test_the_list_of_places_is_sound():
+    places = json.loads((ROOT / "viewer" / "data" / "places.json").read_text(encoding="utf-8"))
+    assert len(places) == len({json.dumps(p) for p in places}) == 1928
+    assert {p[0] for p in places if p[9] > 350} == {"Vastitas Borealis", "Planum Boreum", "Boreales Scopuli", "Planum Australe"}
+    assert not [p[0] for p in places if p[5].endswith("(")]
 
 
 def test_the_clock_on_mars_agrees_with_nasa():

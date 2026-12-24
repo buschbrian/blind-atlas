@@ -1,12 +1,12 @@
 import { living } from './game/mars.js';
 import { clock, earthSeen, marsNow } from './game/now.js';
 import { sky } from './game/planet.js';
-import { lay, nearest, slice, stand, WIDTHS } from './game/place.js';
+import { lay, nearest, POLAR, slice, stand, WIDTHS } from './game/place.js';
 import { kmBetween, loadWorld, mod } from './game/world.js';
 import { $, at, createGlobe, el } from './globe.js';
 
 const SAVE = 'blind-atlas-explore', SHORE = -3.792, NS = 'http://www.w3.org/2000/svg';
-const KINDS = { Crater: 'Crater', Vallis: 'Valley', Mons: 'Mountain', Fossa: 'Long trench', Mensa: 'Flat-topped hills', Dorsum: 'Ridge', Planum: 'High plain', Patera: 'Shallow crater with a ragged edge',
+const KINDS = { Crater: 'Crater', Vallis: 'Valley', Mons: 'Mountain', Montes: 'Mountains', Tholi: 'Small domed mountains', Paterae: 'Shallow craters with ragged edges', Fossa: 'Long trench', Mensa: 'Flat-topped hills', Dorsum: 'Ridge', Planum: 'High plain', Patera: 'Shallow crater with a ragged edge',
   Chaos: 'Broken ground', Cavus: 'Steep-sided hollow', Tholus: 'Small domed mountain', Rupes: 'Cliff', Chasma: 'Canyon', Collis: 'Small hills', Catena: 'Chain of craters', Sulcus: 'Grooved ground',
   Scopulus: 'Ragged cliff', Terra: 'Wide stretch of land', Planitia: 'Low plain', Labes: 'Landslide', Unda: 'Dunes', Palus: 'Small plain', Labyrinthus: 'Maze of valleys', Lingula: 'Tongue-shaped plateau',
   Serpens: 'Winding ridge', Fluctus: 'Old flows', Vastitas: 'Vast plain', Macula: 'Dark spot' };
@@ -45,11 +45,12 @@ const STOPS = [
   { at: world.ports.Corrow, name: 'Corrow', says: 'The harbour in the game is made up. Its height is not: some scientists think the shore of an ocean ran along here.' },
 ];
 const landed = (lat, lon) => LANDERS.find(([, , a, b]) => kmBetween(lat, lon, a, b) < 60);
+const DOWN = -0.5;  // where the Sun is called down
 const FINDS = {
   top: ['Stand more than 20 km up', ({ s }) => s.km > 20],
   deep: ['Find air twice as thick as at zero height', ({ s }) => s.mbar > 12],
   sea: ['Stand on the floor of the old sea', ({ lat, lon }) => world.isSea(lat, lon)],
-  night: ['Stand where it is night right now', ({ time }) => time.up < -1],
+  night: ['Stand where it is night right now', ({ time }) => time.up <= DOWN],
   moon: ['Go where the moon Phobos never rises', ({ s }) => !s.phobos],
   lander: ['Visit a spacecraft', ({ lat, lon }) => Boolean(landed(lat, lon))],
   utah: ['Find a crater named after a town in Utah', ({ near }) => near.inside && near.place[5].includes('Utah')],
@@ -60,7 +61,14 @@ const stage = createGlobe({ surface: living(world), place: (small) => (small ? {
 const { camera, label } = stage, look = stage.globe.material.uniforms;
 sky(stage.scene, look);
 at(5, 290, innerWidth <= 760 ? 4.4 : 3.9, camera.position);
-const studio = look.sun.value.clone(), sunAt = studio.clone();
+const studio = look.sun.value.clone().normalize(), sunAt = studio.clone();
+let daylight = 0;
+// the light turns with the camera, or falls from where the Sun really is. Set just before drawing, when the camera has settled
+stage.globe.onBeforeRender = () => {
+  if (daylight) { const now = marsNow(Date.now()); at(now.lat, now.lon, 1, sunAt).transformDirection(camera.matrixWorldInverse); }
+  look.sun.value.copy(studio).lerp(sunAt, daylight).normalize();
+  look.uDark.value = 0.22 - 0.17 * daylight;  // how much of the night side shows
+};
 look.uDrop.value = 9;  // no sea at all
 
 // the names: the widest from afar, more of them from close up
@@ -93,7 +101,7 @@ function tally() {
 
 const svg = (tag, attributes, text) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attributes)) n.setAttribute(k, v); if (text) n.textContent = text; return n; };
 /** What the official list says about a name, in plainer words where it speaks of old maps. */
-const whose = (name, origin) => (/albedo/i.test(origin) ? `The name ${name} goes back to a light or dark patch on the maps of early astronomers.` : `About the name ${name}: ${origin.replace(/\.?$/, '.')}`);
+const whose = (name, origin) => (/albedo/i.test(origin) ? `The name ${name} goes back to a light or dark patch on the maps of early astronomers.` : `About the name ${name}: ${/[.…]$/.test(origin) ? origin : `${origin}.`}`);
 const compass = (lat, lon) => `${Math.abs(lat).toFixed(1)}° ${lat < 0 ? 'south' : 'north'}, ${lon.toFixed(1)}° east`;
 function hourOf(h) {
   const m = Math.floor(h * 60) % 1440, hour = Math.floor(m / 60);
@@ -101,16 +109,17 @@ function hourOf(h) {
 }
 const season = (ls, lat) => ['spring', 'summer', 'autumn', 'winter'][(Math.floor(ls / 90) + (lat < 0 ? 2 : 0)) % 4];
 
-function go(lat, lon, { stop, turn = true } = {}) {
+/** picked: a row of the search, which is what the visitor asked for even where a smaller place lies on top. */
+function go(lat, lon, { stop, picked, turn = true } = {}) {
   lon = mod(lon, 360);
-  const s = stand(world, lat, lon), near = nearest(places, lat, lon), now = marsNow(Date.now()), time = clock(lat, lon, now), craft = landed(lat, lon);
+  const s = stand(world, lat, lon), near = picked?.[4] ? { place: picked, km: 0, inside: true } : nearest(places, lat, lon), now = marsNow(Date.now()), time = clock(lat, lon, now), craft = landed(lat, lon);
   here = { lat, lon, s, near, time };
   const [title, , , km, kind, origin] = near.place, harbour = ports.find(([, p]) => kmBetween(lat, lon, ...p) < 60);
   for (const [id, shown] of [['choose', false], ['spot', true], ['pin', true], ['step', Boolean(stop)], ['tour', !stop]]) $(id).hidden = !shown;
-  $('name').textContent = stop?.name ?? (harbour ? harbour[0] : near.inside ? title : `Near ${title}`);
-  $('what').textContent = `${stop || harbour ? `${near.inside ? '' : 'Near '}${title}. ` : ''}${KINDS[kind] ?? kind}${km ? `, ${number(km)} km ${BROAD.includes(kind) ? 'wide' : 'long'}` : ''}${near.km > 1 ? `, about ${number(Math.max(near.km, 10))} km away` : ''}. ${compass(lat, lon)}.`;
+  $('name').textContent = stop?.name ?? picked?.[0] ?? (harbour ? harbour[0] : near.inside ? title : `Near ${title}`);
+  $('what').textContent = `${stop || harbour || (picked && !picked[4]) ? `${near.inside ? '' : 'Near '}${title}. ` : ''}${KINDS[kind] ?? kind}${km ? `, ${number(km)} km ${BROAD.includes(kind) ? 'wide' : 'long'}` : kind === 'Crater' ? ', less than 1 km wide' : ''}${near.km > 1 ? `, about ${number(Math.max(near.km, 10))} km away` : ''}. ${compass(lat, lon)}.`;
   $('story').textContent = stop?.says ?? [craft && `${craft[0]} landed near here in ${craft[1]}.`, harbour && 'This harbour is made up. It stands where the shore of the old sea may have been.', whose(title, origin)].filter(Boolean).join(' ');
-  facts(s);
+  facts(s, world.isSea(lat, lon));
   cut(lat, lon, s);
   heavens(s, now, time, lat);
   const fresh = stop ? [] : Object.keys(FINDS).filter((k) => !got.has(k) && FINDS[k][1](here));
@@ -124,33 +133,34 @@ function go(lat, lon, { stop, turn = true } = {}) {
   $('panel').scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
   try { history.replaceState(null, '', `#${lat.toFixed(2)},${lon.toFixed(2)}`); } catch { /* a link is a nicety */ }
 }
-function facts(s) {
+function facts(s, sea) {
   const share = 1013 / s.mbar, rows = [
-    ['Height', `${signed(s.km, 1)} km`, s.km > 8.85 ? `${(s.km / 8.85).toFixed(1)} times as high as Everest` : s.km < SHORE ? 'Below the old shoreline' : 'From the zero of Mars maps'],
-    ['Air', `${s.mbar < 2 ? s.mbar.toFixed(1) : Math.round(s.mbar)} mbar`, `Earth has about ${number(share < 1000 ? Math.round(share / 5) * 5 : Math.round(share / 100) * 100)} times as much at sea level`],
+    ['Height', `${signed(s.km, 1)} km`, s.km > 8.85 ? `${(s.km / 8.85).toFixed(1)} times as high as Everest` : sea ? 'On the floor of the old sea' : s.km < SHORE ? 'Lower than the old sea’s shore, but cut off from it' : 'Zero is about the average at the equator'],
+    ['Air pressure', `about ${s.mbar < 2 ? s.mbar.toFixed(1) : Math.round(s.mbar)} mbar`, `Millibars. It is about ${number(share < 1000 ? Math.round(share / 5) * 5 : Math.round(share / 100) * 100)} times higher at sea level on Earth`],
     ['Warmth', `about ${signed(Math.round(s.celsius / 5) * 5)} °C`, 'A rough yearly average'],
-    ['Water', s.boils === null ? 'Cannot be liquid' : `Boils at ${Math.round(s.boils)} °C`, s.boils === null ? 'In air this thin, ice turns straight to vapor' : 'A cup of it would soon boil or freeze'],
+    ['Water', s.boils === null ? 'Cannot be liquid' : `Boils at ${s.boils < 1 ? s.boils.toFixed(1) : Math.round(s.boils)} °C`, s.boils === null ? 'In air this thin, ice turns straight to vapor' : 'A cup of it would soon boil or freeze'],
   ];
   $('facts').replaceChildren(...rows.map(([what, value, note]) => { const d = el('div'), dd = el('dd', '', value); dd.append(el('small', '', note)); d.append(el('dt', '', what), dd); return d; }));
 }
 /** The land from west to east, with its height drawn larger than its width. */
 function cut(lat, lon, s) {
-  const line = slice(world, lat, lon), span = line.at(-1).x, heights = line.map((p) => p.km), low = Math.min(...heights), high = Math.max(...heights);
+  const polar = Math.abs(lat) > POLAR, way = polar ? 'straight through here' : 'from west to east', line = slice(world, lat, lon), span = line.at(-1).x, heights = line.map((p) => p.km), low = Math.min(...heights), high = Math.max(...heights);
   const tall = Math.max(high - low, 2) * 1.15, base = low - (tall - (high - low)) / 2, X = (x) => x / span * 300, Y = (km) => 92 - (km - base) / tall * 78;
   const g = $('cut'), times = Math.round((78 / tall) / (300 / span)), path = line.map((p) => `${X(p.x).toFixed(1)} ${Y(p.km).toFixed(1)}`).join('L');
   g.replaceChildren(svg('path', { class: 'rock', d: `M-2 112L-2 ${Y(heights[0])}L${path}L302 ${Y(heights.at(-1))}L302 112Z` }));
-  if (SHORE > base && SHORE < base + tall) g.append(svg('line', { class: 'shore', x1: 0, x2: 300, y1: Y(SHORE), y2: Y(SHORE) }), svg('text', { x: 298, y: Y(SHORE) - 4, 'text-anchor': 'end' }, 'the old shore'));
-  g.append(svg('line', { class: 'you', x1: 150, x2: 150, y1: 2, y2: Y(s.km) }), svg('text', { x: 155, y: 10 }, 'you'), svg('text', { x: 4, y: 106 }, 'west'), svg('text', { x: 296, y: 106, 'text-anchor': 'end' }, 'east'));
-  g.setAttribute('aria-label', `The land from west to east. It runs between ${signed(low, 1)} and ${signed(high, 1)} km.`);
-  $('cut-says').textContent = `${number(span)} km of land from west to east. It rises and falls by ${(high - low).toFixed(1)} km${times > 1 ? `, drawn ${times} times too tall` : ''}.`;
+  if (SHORE > base && SHORE < base + tall) g.append(svg('line', { class: 'shore', x1: 0, x2: 300, y1: Y(SHORE), y2: Y(SHORE) }), svg('text', { x: 298, y: Y(SHORE) - 4, 'text-anchor': 'end' }, 'height of the old shore'));
+  g.append(svg('line', { class: 'you', x1: 150, x2: 150, y1: 2, y2: Y(s.km) }), svg('text', { x: 155, y: 10 }, 'you'));
+  if (!polar) g.append(svg('text', { x: 4, y: 106 }, 'west'), svg('text', { x: 296, y: 106, 'text-anchor': 'end' }, 'east'));
+  g.setAttribute('aria-label', `The land ${way}. It runs between ${signed(low, 1)} and ${signed(high, 1)} km.`);
+  $('cut-says').textContent = `${number(span)} km of land ${way}. It rises and falls by ${(high - low).toFixed(1)} km${times > 1 ? `, drawn ${times} times too tall` : ''}.`;
 }
 function heavens(s, now, time, lat) {
   const earth = earthSeen(Date.now()), up = Math.round(time.up);
-  $('now').textContent = `It is ${hourOf(time.hour)} by the Sun, in ${season(now.ls, lat)}. ${time.up > -0.5 ? `The Sun is ${Math.max(up, 0)}° up.` : 'The Sun is down.'} ${earth.apart < 8 ? 'Earth is lost in its glare' : `Earth is ${earth.evening ? 'an evening' : 'a morning'} star, ${Math.round(earth.apart)}° from the Sun`}, and a message home takes ${Math.round(earth.minutes)} minutes.`;
+  $('now').textContent = `It is ${hourOf(time.hour)} by the Sun, in ${season(now.ls, lat)}. ${time.up > DOWN ? `The Sun is ${Math.max(up, 0)}° up.` : 'The Sun is down.'} ${earth.apart < 8 ? 'Earth is lost in its glare' : `Earth is ${earth.evening ? 'an evening' : 'a morning'} star, ${Math.round(earth.apart)}° from the Sun`}, and a message home takes ${Math.round(earth.minutes)} minutes.`;
   const draw = [['Our Moon from Earth', WIDTHS.moon, '#d9dde0', 50], ['The Sun from Mars', WIDTHS.marsSun, '#fff1cf', 150], ['Phobos from here', s.phobos?.wide ?? 0, '#a08c7d', 250]], g = $('sky');
   g.replaceChildren(...draw.flatMap(([text, wide, fill, x]) => [wide ? svg('circle', { cx: x, cy: 28, r: wide * 48, fill }) : svg('text', { x, y: 31, 'text-anchor': 'middle' }, 'never rises'), svg('text', { x, y: 70, 'text-anchor': 'middle' }, text)]));
-  g.setAttribute('aria-label', 'How wide our Moon, the Sun and Phobos look in the sky, drawn to the same scale.');
-  $('moon').textContent = s.phobos ? 'Phobos goes round Mars faster than Mars turns, so it rises in the west and sets in the east.' : 'Phobos orbits so low that the curve of Mars hides it here.';
+  g.setAttribute('aria-label', `How wide things look, drawn to one scale. Our Moon from Earth: ${WIDTHS.moon}°. The Sun from Mars: ${WIDTHS.marsSun}°. Phobos from here: ${s.phobos ? `${s.phobos.wide.toFixed(2)}°` : 'it never rises'}.`);
+  $('moon').textContent = s.phobos ? 'The Sun looks two thirds as wide as it does from Earth. Phobos goes round Mars faster than Mars turns, so it rises in the west and sets in the east.' : 'Phobos orbits so low that the curve of Mars hides it here.';
 }
 
 // a place from Earth, laid on the ground
@@ -179,20 +189,21 @@ for (const name of Object.keys(shapes)) {
 function visit(k) { trip = k; $('next').textContent = k === STOPS.length - 1 ? 'Finish the tour' : `Next stop (${k + 2} of ${STOPS.length})`; go(...STOPS[k].at, { stop: STOPS[k] }); }
 function leave() { trip = -1; $('step').hidden = true; $('tour').hidden = false; }
 $('tour').addEventListener('click', () => { visit(0); $('next').focus({ preventScroll: true }); });
-$('next').addEventListener('click', () => { if (trip < STOPS.length - 1) visit(trip + 1); else { leave(); $('query').focus(); } });
-$('leave').addEventListener('click', () => { leave(); $('query').focus(); });
+$('next').addEventListener('click', () => { if (trip < STOPS.length - 1) visit(trip + 1); else quit(); });
+const quit = () => { leave(); $('tour').focus({ preventScroll: true }); };  // not the search box: that would open a phone's keyboard
+$('leave').addEventListener('click', quit);
 const wander = (...spot) => { leave(); go(...spot); };
 $('anywhere').addEventListener('click', () => wander(Math.asin(Math.random() * 2 - 1) * 180 / Math.PI, Math.random() * 360));
 const plain = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 $('search').addEventListener('submit', (e) => {
   e.preventDefault();
-  const want = plain($('query').value.trim()), pick = (p) => { $('matches').replaceChildren(); $('query').value = ''; wander(p[1], p[2]); };
+  const want = plain($('query').value.trim()), pick = (p) => { $('matches').replaceChildren(); $('query').value = ''; $('query').blur(); wander(p[1], p[2], { picked: p }); $('name').focus({ preventScroll: true }); };
   if (!want) return;
   const list = [...LANDERS.map(([name, , lat, lon]) => [name, lat, lon, 0, '', '']), ...ports.map(([name, p]) => [name, ...p, 0, '', '']), ...places];
   const score = (p) => { const n = plain(p[0]); return n === want ? 0 : n.startsWith(want) ? 1 : n.includes(want) ? 2 : plain(p[5]).includes(want) ? 3 : 9; };
   const hits = list.map((p) => [score(p), p]).filter(([n]) => n < 9).sort((a, b) => a[0] - b[0] || b[1][3] - a[1][3]);
   if (hits.length === 1 || hits[0]?.[0] === 0) { pick(hits[0][1]); return; }
-  $('matches').replaceChildren(...(hits.length ? hits.slice(0, 8).map(([, p]) => { const b = el('button', '', p[0]); b.type = 'button'; b.addEventListener('click', () => { pick(p); $('query').focus({ preventScroll: true }); }); return b; })
+  $('matches').replaceChildren(...(hits.length ? hits.slice(0, 8).map(([, p]) => { const b = el('button', '', p[0]); b.type = 'button'; b.addEventListener('click', () => pick(p)); return b; })
     : [el('p', '', 'No place on Mars has that in its name or its story.')]));
 });
 stage.onClick((x, y) => {
@@ -218,10 +229,7 @@ function frame(ms) {
     camera.position.normalize().lerp(gaze, k).normalize().multiplyScalar(away);
     if (camera.position.clone().normalize().distanceTo(gaze) < 0.003 && Math.abs(away - far) < 0.01) gaze = null;
   }
-  // the light turns with the camera, or falls from where the Sun really is
-  if (lit) { const now = marsNow(Date.now()); camera.updateMatrixWorld(); at(now.lat, now.lon, 1, sunAt).transformDirection(camera.matrixWorldInverse); }
-  look.uDark.value += ((lit ? 0.05 : 0.22) - look.uDark.value) * k;  // how much of the night side shows
-  look.sun.value.lerp(lit ? sunAt : studio, lit && look.sun.value.distanceTo(sunAt) < 0.05 ? 1 : k);
+  daylight = Math.abs(Number(lit) - daylight) < 0.01 ? Number(lit) : daylight + (Number(lit) - daylight) * k;
   stage.draw(dt, { time: 0, still, live: true, covers: [...$('controls').children].map((n) => n.getBoundingClientRect()), shown: () => 1, want: {} });
   if (here) {
     const [x, y, front] = stage.project(here.lat, here.lon);

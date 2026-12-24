@@ -236,9 +236,9 @@ is worked out in the browser from files in `viewer/data/`. The address holds the
 
 - `viewer/game/place.js` works out a spot and `viewer/game/now.js` the time there. `tests/test_game.py` holds both to the Python
   terrain and to the published examples.
-- `sim/names.py` writes `places.json`, the 1,929 places named by the IAU apart from the light and dark patches, with their
+- `sim/names.py` writes `places.json`, the 1,928 places named by the IAU apart from the light and dark patches, with their
   stories in the list's own words. The list gives round places a width and the rest a length, so a spot inside the box around a
-  canyon counts as near it, not in it.
+  canyon counts as near it, not in it. One small place is listed as going all the way round the pole, and gets a box from its size.
 - `sim/shapes.py` writes `shapes.json`, the outlines of five places from Natural Earth 1:110m, and Utah's from its legal corners.
   They keep their true size on the smaller planet, measured out from their middle, so they bend a little.
 - The time, the season and where the Sun stands are NASA's

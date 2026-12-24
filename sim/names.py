@@ -1,7 +1,9 @@
 """Write the real place names of Mars, from the public USGS list of names approved by the IAU: the wide ones in the north for the
 end of the game, and all of them, with where each name came from, for exploring."""
 import io
+import itertools
 import json
+import math
 import struct
 import urllib.request
 import zipfile
@@ -28,9 +30,25 @@ def table(dbf):
         yield row
 
 
+def kind(r):
+    """The type in the singular, but a range of mountains or a group of domes is not one round thing."""
+    last = r["name"].split()[-1]
+    return last if last in ("Montes", "Tholi", "Paterae") else r["type"].split(",")[0]
+
+
+def story(r):
+    """Where the name comes from. The table cuts long ones off at 254 bytes."""
+    text = r["origin"]
+    return text if len(text.encode()) < 250 else text.rstrip(" (.,;") + "…"
+
+
 def box(r):
     """The south, north and west edges, and how many degrees wide."""
     south, north, west, east = (float(r[k]) for k in ("min_lat", "max_lat", "min_lon", "max_lon"))
+    round_there = 360 * 59.16 * math.cos(math.radians((south + north) / 2))  # km along its parallel
+    if east - west > 359 and max(abs(south), abs(north)) < 89 and float(r["diameter"]) < round_there / 10:
+        half = float(r["diameter"]) / round_there * 180  # a small place across 0 degrees, listed as if it went all the way round
+        west, east = float(r["center_lon"]) - half, float(r["center_lon"]) + half
     return round(south, 2), round(north, 2), round(west % 360, 2), round(min(east - west, 360), 2)
 
 
@@ -39,7 +57,8 @@ def main():
     dbf = archive.read(next(n for n in archive.namelist() if n.endswith(".dbf")))
     rows = [r for r in table(dbf) if r["approval"] == "Adopted by IAU" and r["type"] != "Albedo Feature"]
     everywhere = sorted([r["name"], round(float(r["center_lat"]), 2), round(float(r["center_lon"]), 2), round(float(r["diameter"])),
-                         r["type"].split(",")[0], r["origin"], *box(r)] for r in rows)
+                         kind(r), story(r), *box(r)] for r in rows)
+    everywhere = [k for k, _ in itertools.groupby(everywhere)]  # one is listed twice
     keep = sorted([r["name"], round(float(r["center_lat"]), 2), round(float(r["center_lon"]), 2), round(float(r["diameter"]))] for r in rows
                   if float(r["center_lat"]) > 0 and float(r["diameter"]) >= 60)
     for path, names in ((OUT, keep), (PLACES, everywhere)):

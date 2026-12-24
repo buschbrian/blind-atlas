@@ -4,6 +4,7 @@
 import { mod, wrap } from './world.js';
 
 const rad = Math.PI / 180, sin = (d) => Math.sin(d * rad), cos = (d) => Math.cos(d * rad), LIGHT_MIN = 499.005 / 60;
+const unit = (x) => Math.min(Math.max(x, -1), 1);
 const TT_S = 69.184;  // from UTC to the clock the formulas use, since 2017
 const PULLS = [[.0071, 2.2353, 49.409], [.0057, 2.7543, 168.173], [.0039, 1.1177, 191.837], [.0037, 15.7866, 21.736], [.0021, 2.1354, 15.704], [.0020, 2.4694, 95.528], [.0018, 32.8493, 49.095]];
 
@@ -21,7 +22,7 @@ export function marsNow(ms, ttS = TT_S) {
 /** The time by the Sun at a spot, in hours, and how high the Sun stands. */
 export function clock(lat, lon, now) {
   const past = wrap(lon - now.lon);
-  return { hour: mod(12 + past / 15, 24), up: Math.asin(sin(now.lat) * sin(lat) + cos(now.lat) * cos(lat) * cos(past)) / rad };
+  return { hour: mod(12 + past / 15, 24), up: Math.asin(unit(sin(now.lat) * sin(lat) + cos(now.lat) * cos(lat) * cos(past))) / rad };
 }
 
 const ORBITS = {
@@ -41,6 +42,6 @@ function orbit(which, T) {
 export function earthSeen(ms) {
   const T = (ms / 864e5 + 2440587.5 - 2451545) / 36525, m = orbit('mars', T), e = orbit('earth', T);
   const away = e.map((x, k) => x - m[k]), sun = m.map((x) => -x), au = Math.hypot(...away);
-  const apart = Math.acos(away.reduce((s, x, k) => s + x * sun[k], 0) / au / Math.hypot(...sun)) / rad;
+  const apart = Math.acos(unit(away.reduce((s, x, k) => s + x * sun[k], 0) / au / Math.hypot(...sun))) / rad;
   return { au, minutes: au * LIGHT_MIN, apart, evening: sun[0] * away[1] - sun[1] * away[0] > 0 };
 }

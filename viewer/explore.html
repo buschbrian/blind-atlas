@@ -23,13 +23,13 @@
     <p id="loading" class="soft" role="status">Loading Mars.</p>
   </div>
 
+  <div id="told" aria-live="polite">
+    <p id="found" class="card" hidden></p>
+    <h1 id="name" tabindex="-1"></h1>
+    <p id="what"></p>
+    <p id="story"></p>
+  </div>
   <div id="spot" hidden>
-    <div aria-live="polite">
-      <p id="found" class="card" hidden></p>
-      <h1 id="name"></h1>
-      <p id="what"></p>
-      <p id="story"></p>
-    </div>
     <div id="step" class="chips" hidden><button id="next" type="button">Next stop</button><button id="leave" type="button">Leave the tour</button></div>
     <dl id="facts"></dl>
     <figure><figcaption id="cut-says"></figcaption><svg id="cut" viewBox="0 0 300 110" role="img"></svg></figure>
@@ -51,8 +51,9 @@
       <summary>What is real here</summary>
       <ul>
         <li>The heights were measured from orbit by NASA’s Mars Global Surveyor. The names and their stories come from the official list.</li>
-        <li>The time, the sunlight and Earth’s place in the sky are worked out for this moment from published formulas.</li>
-        <li>The air is an estimate from height alone. The real figure swings with the seasons and the weather.</li>
+        <li>Mars has no sea level. Height is counted from a zero that is close to the average along its equator.</li>
+        <li>The time, the sunlight and Earth’s place in the sky are worked out for this moment from published formulas. A day on Mars is 40 minutes longer than ours, and its hours are a little longer too.</li>
+        <li>The air pressure is an estimate from height alone. The real figure swings with the seasons and the weather, and where water can be liquid swings with it.</li>
         <li>The warmth is only a rough yearly average for that far north or south. Days and nights, summers and winters are far apart on Mars.</li>
         <li>Corrow, Tamsin, Ostrel and Hask are made up. Whether a sea ever stood there is still argued about.</li>
       </ul>
