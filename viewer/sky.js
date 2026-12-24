@@ -1,12 +1,12 @@
 import * as THREE from './three/three.module.js';
-import { clock, marsNow } from './game/now.js';
-import { nearest } from './game/place.js';
-import { aim, BODIES, DARK, daysAt, dimmed, faintest, ground, HOUR_MS, nextDark, pole, skyline, SOL_MS, star, sunUp, wanderers } from './game/sky.js';
+import { clock, earthSeen, marsNow } from './game/now.js';
+import { height, nearest } from './game/place.js';
+import { aim, BODIES, DARK, daysAt, dimmed, faintest, ground, HOUR_MS, nextDark, nextSight, pole, rises, skyline, SOL_MS, star, sunUp, wanderers } from './game/sky.js';
 import { loadWorld, mod, wrap } from './game/world.js';
 import { $, el } from './globe.js';
 
 const rad = Math.PI / 180, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const FIRST = Date.UTC(2010, 0, 2), LAST = Date.UTC(2049, 11, 30), RUN = 900;  // RUN: how much faster time goes while the night runs
+const FIRST = Date.UTC(2010, 0, 2), LAST = Date.UTC(2049, 11, 31, 12), RUN = 900;  // RUN: how much faster time goes while the night runs
 const COLORS = { sun: '#fff3da', mercury: '#d8cfc4', venus: '#fff4d6', earth: '#a9ccff', moon: '#d9d9d6', jupiter: '#ffe3bd', saturn: '#f7dfa8', uranus: '#bfeaf0', neptune: '#9db8ff', phobos: '#b8a392', deimos: '#c9b8a6' };
 const NAMES = { sun: 'the Sun', mercury: 'Mercury', venus: 'Venus', earth: 'Earth', moon: 'our Moon', jupiter: 'Jupiter', saturn: 'Saturn', uranus: 'Uranus', neptune: 'Neptune', phobos: 'Phobos', deimos: 'Deimos' };
 const SPOTS = [['Gale crater', -4.59, 137.44], ['Jezero crater', 18.44, 77.45], ['Inside Valles Marineris', -13.5, 295], ['The top of Olympus Mons', 18.35, 226.9], ['Near the north pole', 86, 5], ['Corrow', 31, 93]];
@@ -135,7 +135,7 @@ function raise(lines) {
 
 // where, when and which way
 
-let lat = 0, lon = 0, place = '', when = Date.now(), mode = 'live', noon = 0, g, seen, sunHigh = 0, ridge, chosen = null, follow = false, named = true;
+let lat = 0, lon = 0, high = 0, place = '', when = Date.now(), mode = 'live', noon = 0, g, seen, sunHigh = 0, ridge, chosen = null, follow = false, named = true;
 const look = { az: 180, up: 22, wide: 70 }, goal = { ...look };
 let moving = false;
 const local = (v) => { const dot = (a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]; return [dot(g.east), dot(g.up), -dot(g.north)]; };
@@ -147,6 +147,7 @@ function stand(a, b, title) {
   lon = mod(b, 360);
   const near = nearest(places, lat, lon), port = Object.entries(world.ports).find(([, p]) => Math.hypot(p[0] - lat, wrap(p[1] - lon)) < 1);
   place = title ?? SPOTS.find(([, x, y]) => Math.hypot(x - lat, wrap(y - lon)) < 0.02)?.[0] ?? port?.[0] ?? `${near.inside ? '' : 'near '}${near.place[0]}`;
+  high = height(world, lat, lon);
   const lines = skyline(world, lat, lon, WAYS);
   ridge = Float32Array.from(lines[0], (_, k) => Math.max(...lines.map((line) => line[k])));
   raise(lines);
@@ -163,7 +164,7 @@ function set(ms, how = 'set', keep = false) {
   say();
 }
 function work() {
-  g = ground(lat, lon, when);
+  g = ground(lat, lon, when, high);
   seen = wanderers(g, when, moons);
   sunHigh = seen.sun.up;
   const [e, u, n] = [g.east, g.up, g.north];
@@ -186,10 +187,11 @@ let spoken = 0;
 function say() {
   spoken = performance.now();
   const now = marsNow(when), hour = clock(lat, lon, now).hour, up = Math.round(sunHigh), out = BODIES.filter((name) => name !== 'sun' && name !== 'moon' && seen[name].mag < 4 && visible(name)).sort((a, b) => seen[a].mag - seen[b].mag);
-  const state = sunHigh > -0.2 && !visible('sun') ? 'The Sun is behind the hills.' : sunHigh > -0.2 ? `The Sun is ${Math.max(up, 0)}° up${sunHigh > 3 ? ', so the sky is too bright for stars' : ''}.` : sunHigh > DARK ? `The Sun is ${Math.max(-up, 1)}° below level ground, and the stars are coming out.` : 'It is dark.';
+  const state = sunHigh > -0.2 && !visible('sun') ? 'The Sun is behind the hills.' : sunHigh > -0.2 ? `The Sun is ${Math.max(up, 0)}° up${sunHigh > 3 ? ', so the sky is too bright for stars' : ''}.` : sunHigh > DARK ? `The Sun is ${Math.max(-up, 1)}° below level ground, and the stars are ${sunUp(lat, lon, when + 6e4) > sunHigh ? 'fading' : 'coming out'}.` : 'It is dark.';
   $('stand').textContent = `You are ${place.startsWith('near') || place.startsWith('Near') || place.startsWith('Inside') ? place[0].toLowerCase() + place.slice(1) : place.startsWith('The top') ? 'at the' + place.slice(3) : `at ${place}`}. ${state}`;
   $('up').textContent = out.length ? `Up now: ${out.map((name) => `${NAMES[name]}, ${whereabouts(seen[name])}`).join('; ')}.` : sunHigh > 0 ? '' : 'No bright planets or moons are in sight.';
-  $('hour-label').replaceChildren(time(hour), el('small', '', `${new Date(when).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })} on your clock`));
+  if (document.activeElement !== $('date')) $('date').value = new Date(when).toISOString().slice(0, 10);
+  $('hour-label').replaceChildren(`${time(hour)} on Mars`, el('small', '', `${new Date(when).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })} on your clock`));
   const slid = Math.min(Math.max((when - noon) / HOUR_MS, 0), 24);
   $('hour').value = slid;
   $('hour').setAttribute('aria-valuetext', `${time(hour)} on Mars`);
@@ -210,19 +212,22 @@ const between = (a, b) => Math.acos(Math.min(Math.max(a[0] * b[0] + a[1] * b[1] 
 const spin = () => { const p = star(...pole(daysAt(when))); return lat >= 0 ? p : p.map((x) => -x); };
 const light = (s) => { const m = s.au * 499.004784 / 60; return m < 1 ? 'less than a minute' : m > 90 ? `${(m / 60).toFixed(1)} hours` : `${Math.round(m)} minutes`; };
 const far = (s) => `${number(s.au * 149.5978707)} million km away`;
-const side = (s) => (wrap(clock(lat, lon, marsNow(when)).hour * 15 - 180) >= 0 ? 'an evening' : 'a morning');
 const apart = (name) => between(seen[name].way, seen.sun.way);
 const ABOUT = {
-  earth: () => `Home. It is ${side()} star from here, ${far(seen.earth)}, and its light takes ${light(seen.earth)} to reach you. Our Moon is the little light beside it, ${between(seen.earth.way, seen.moon.way).toFixed(2)}° away.${apart('earth') < 8 ? ' Right now both are lost in the glare of the Sun.' : ''}${place === SPOTS[0][0] && Math.abs(when - PHOTO) < HOUR_MS / 2 ? ' On this evening in 2014, about 80 minutes after sunset, Curiosity took a picture of the two of them.' : ''}`,
+  earth: () => {
+    const gap = between(seen.earth.way, seen.moon.way), lost = apart('earth') < 8;
+    const moon = gap < 0.02 ? 'Our Moon is right in line with it.' : visible('moon') ? `Our Moon is the little light beside it, ${gap.toFixed(2)}° away.${look.wide >= 6 && goal.wide >= 6 ? ' Look closer to see them apart.' : ''}` : `Our Moon is ${gap.toFixed(2)}° from it, but you cannot see it right now.`;
+    return `Home. ${lost ? 'Right now it is lost in the glare of the Sun. It' : `It is ${earthSeen(when).evening ? 'an evening' : 'a morning'} star from here. It`} is ${far(seen.earth)}, and its light takes ${light(seen.earth)} to reach you. ${moon}${place === SPOTS[0][0] && Math.abs(when - PHOTO) < HOUR_MS / 2 ? ' On this evening in 2014, about 80 minutes after sunset, Curiosity took a picture of the two of them.' : ''}`;
+  },
   moon: () => `Our own Moon, seen from ${far(seen.moon)}. People have been there.`,
   venus: () => `Venus is wrapped in white cloud, so it shines brightly from here too. It is ${far(seen.venus)}.`,
   mercury: () => 'Mercury never strays far from the Sun, and from Mars it stays closer still. It is hard to catch.',
   jupiter: () => `The largest planet, ${far(seen.jupiter)}. Mars is nearer to it than Earth is, so it can look brighter here than it ever does from home.`,
-  saturn: () => `Saturn is ${far(seen.saturn)}. Its rings are real but too small to see without a telescope, so they are left out.`,
+  saturn: () => `Saturn is ${far(seen.saturn)}. Its rings are real, but it takes a telescope to see them, and this page does not draw them.`,
   uranus: () => 'Uranus is only just bright enough to see with your own eyes, and only on a very clear night.',
   neptune: () => 'Neptune is too faint to see without a telescope.',
-  phobos: () => `The larger moon of Mars, ${number(seen.phobos.au * 149597870.7)} km away. It goes round in less than eight hours, faster than Mars turns, so it rises in the west and sets in the east.${seen.phobos.dark ? ' Right now it is in the shadow of Mars, and you cannot see it.' : ''}`,
-  deimos: () => `The smaller moon of Mars, ${number(seen.deimos.au * 149597870.7)} km away. It nearly keeps pace with the turning ground, so it takes more than two days to cross the sky. It looks like a bright star.${seen.deimos.dark ? ' Right now it is in the shadow of Mars, and you cannot see it.' : ''}`,
+  phobos: () => `The larger moon of Mars, ${number(seen.phobos.au * 149597870.7)} km away. It goes round in less than eight hours, faster than Mars turns. ${rises(moons.phobos, lat) ? 'So it rises in the west and sets in the east.' : 'It stays so low over the equator that it never rises here.'}${seen.phobos.dark ? ' Right now it is in the shadow of Mars, and you cannot see it.' : ''}`,
+  deimos: () => `The smaller moon of Mars, ${number(seen.deimos.au * 149597870.7)} km away. ${rises(moons.deimos, lat) ? 'It nearly keeps pace with the turning ground, so near the equator it takes more than two days to cross the sky. It looks like a bright star.' : 'It stays so close to the equator that it never rises here.'}${seen.deimos.dark ? ' Right now it is in the shadow of Mars, and you cannot see it.' : ''}`,
   sun: () => `The Sun looks about two thirds as wide as it does from Earth. Sunsets here are blue: the fine dust sends blue light forward, toward you.`,
 };
 const TARGETS = {
@@ -231,12 +236,14 @@ const TARGETS = {
   orion: { title: 'Orion', way: () => figure.Ori.way, says: () => 'The same Orion you know from home. The stars are so far away that the trip to Mars does not change their patterns at all.' },
   galaxy: { title: 'The heart of the Milky Way', way: () => star(266.42, -29.01), says: () => 'The middle of our galaxy lies this way, behind clouds of dust between the stars. The pale band is the light of stars too faint to see one by one.' },
 };
+const warmth = (k) => { const c = data.stars[k * 4 + 3] / 100; return c < 0.2 ? ' It shines blue-white, hotter than the Sun.' : c > 1.1 ? ' It has an orange glow, and is cooler than the Sun.' : ''; };
 const target = (key) => {
   if (key in TARGETS) return TARGETS[key];
   if (key in ABOUT) return { title: big(NAMES[key]) };
-  if (key in figure) { const f = figure[key]; return { title: f.latin, way: () => f.way, says: () => `${f.plain === f.latin ? 'A constellation' : `The constellation of the ${f.plain}`}. It has the same shape from here as from Earth.` }; }
+  if (key in figure) { const f = figure[key]; return { title: f.latin, way: () => f.way, says: () => `${f.plain === f.latin ? 'A constellation' : `The constellation of ${key === 'Com' ? '' : 'the '}${f.plain}`}. It has the same shape from here as from Earth.` }; }
+  if (key.startsWith('#')) { const k = Number(key.slice(1)); return { title: 'A star without a name', way: () => star(data.stars[k * 4] / 1000, data.stars[k * 4 + 1] / 1000), says: () => `Only a few hundred stars have an official name, and this is one of the many others.${warmth(k)}` }; }
   const s = known.find((x) => x.name === key), f = figure[s.home];
-  return { title: s.name, way: () => s.way, says: () => `A star in ${f.latin}. ${s.years ? `Its light has been on the way for about ${number(s.years)} years.` : 'It is so far away that its distance is not well known.'}${key === 'Polaris' ? ' It marks north on Earth. Here it goes round the sky like any other star.' : ''}` };
+  return { title: s.name, way: () => s.way, says: () => `A star in ${f.latin}. ${s.years ? `Its light has been on the way for about ${number(s.years)} years.` : 'Its distance is hard to pin down.'}${warmth(s.k)}${key === 'Polaris' ? ' It marks north on Earth. Here it goes round the sky like any other star.' : ''}` };
 };
 const spotOf = (key) => { const t = target(key); return t.way ? { ...aim(g, t.way()), way: t.way() } : seen[key]; };
 function tell() {
@@ -249,6 +256,7 @@ function tell() {
   $('closer').textContent = goal.wide < 20 ? 'Step back' : 'Look closer';
 }
 let told = -1e9, note = '';
+const announce = () => { $('status').textContent = [chosen && follow ? `${$('thing-name').textContent}. ${$('thing-says').textContent}` : '', $('stand').textContent, $('up').textContent].filter(Boolean).join(' '); };  // for screen readers, when something was asked for
 function choose(key, { wide } = {}) {
   chosen = key;
   told = -1e9;
@@ -260,34 +268,20 @@ function choose(key, { wide } = {}) {
   for (const b of $('targets').children) b.setAttribute('aria-pressed', String(b.dataset.key === key));
   tell();
   $('panel').scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+  announce();
   dirty = true;
 }
-/** The next moment when something can be seen in a dark sky, or null. */
-function nextSight(key) {
-  const t = target(key), ok = (ms) => {
-    const high = sunUp(lat, lon, ms);
-    if (high > (t.way ? DARK : -5)) return false;
-    const at = ground(lat, lon, ms);
-    if (t.way) return aim(at, t.way()).up > 8;
-    const s = wanderers(at, ms, moons)[key];
-    return s.up > Math.max(edge(s.az) + 2, 6) && !s.dark && s.mag + dimmed(s.up) < faintest(high) - 1.5;  // clearly, not just barely
-  };
-  const sols = key === 'phobos' || key === 'deimos' ? 40 : 800;
-  for (let day = 0; day < sols; day++) {
-    const from = when + day * SOL_MS;
-    if (from > LAST) return null;
-    if (day > 1 && !t.way && sols > 40) { const all = wanderers(ground(lat, lon, from), from, moons); if (between(all[key].way, all.sun.way) < 11) continue; }
-    const step = day < 2 ? 0.1 : 0.5;
-    for (let h = 0; h < 24; h += step) if (ok(from + h * HOUR_MS)) return from + h * HOUR_MS;
-  }
-  return null;
-}
 function seek(key) {
-  const ms = nextSight(key);
+  const t = target(key);
+  let ms = nextSight({ lat, lon, high, edge, moons }, when, LAST, key, t.way?.());
+  if (key === 'earth' && ms !== null) for (let k = 0; k < 13; k++) {  // a little later if that brings out our Moon beside it
+    const t = ms + k * HOUR_MS / 6, at = ground(lat, lon, t, high), all = wanderers(at, t, moons), sun = all.sun.up;
+    if (t <= LAST && visible('earth', all.earth, sun) && visible('moon', all.moon, sun)) { ms = t; break; }
+  }
   const wait = ms - when;
   note = '';
   if (ms !== null && ms > when) set(ms);
-  if (ms === null) note = ' You cannot get a good look at it from this spot. Try standing somewhere else.';
+  if (ms === null) note = when + 800 * SOL_MS > LAST ? ' There is no good look at it from here before the end of 2049, where this page stops.' : ' You cannot get a good look at it from this spot. Try standing somewhere else.';
   else if (wait > 1.5 * SOL_MS) note = ` The next good look is on ${new Date(ms).toLocaleDateString('en-US', { dateStyle: 'long' })}, so the clock has moved on.`;
   choose(key, { wide: goal.wide < 20 ? 70 : undefined });
 }
@@ -307,12 +301,13 @@ $('closer').addEventListener('click', () => {
 
 // time and place
 
-const refresh = () => { if (!follow) return; moving = true; };
+const refresh = () => { if (follow) moving = true; announce(); };
 $('live').addEventListener('click', () => { set(Date.now(), 'live'); refresh(); });
 function night(from) {
   const ms = nextDark(lat, lon, from);
-  if (ms === null) return;
+  if (ms === null || ms > LAST) { $('stand').textContent = 'There is no dark hour here before the end of 2049, where this page stops.'; announce(); return; }
   set(ms);
+  if (ms - from > 1.5 * SOL_MS) $('stand').textContent += ` The Sun did not set here until ${new Date(ms).toLocaleDateString('en-US', { dateStyle: 'long' })}, so the clock has moved on.`;
   refresh();
 }
 $('tonight').addEventListener('click', () => {
@@ -369,6 +364,7 @@ canvas.addEventListener('keydown', (e) => {
 });
 $('in').addEventListener('click', () => zoom(0.6));
 $('out').addEventListener('click', () => zoom(1 / 0.6));
+$('wide').addEventListener('click', () => { goal.wide = 70; if (!follow) { goal.az = look.az; goal.up = Math.max(look.up, edge(look.az) + 14); } moving = true; if (chosen) tell(); });
 function swing(az, up) {
   look.az = goal.az = mod(look.az + az / Math.max(Math.cos(look.up * rad), 0.15), 360);
   look.up = goal.up = Math.min(Math.max(look.up + up, -35), 89.5);
@@ -391,7 +387,8 @@ function tap(x, y) {
   const offer = (key, way, edgeBy) => { const p = project(way); if (!p) return; const d = Math.hypot(p[0] - x, p[1] - y) - edgeBy; if (d < gap) { gap = d; best = key; } };
   for (const name of BODIES) if (visible(name)) offer(name, seen[name].way, 8);
   for (const s of known) if (s.mag + dimmed(aim(g, s.way).up) < shared.uLimit.value) offer(s.name, s.way, Math.max(3 - s.mag, 0) * 2);
-  if (!best && figures.visible && sunHigh < DARK) { gap = 60; for (const key in figure) offer(key, figure[key].way, 0); }
+  if (!best) { gap = 14; for (let k = 0; k < count; k++) { const m = data.stars[k * 4 + 2] / 100; if (m > shared.uLimit.value) break; const way = [spots[k * 3], spots[k * 3 + 1], spots[k * 3 + 2]], up = aim(g, way).up; if (up > 0 && m + dimmed(up) < shared.uLimit.value) offer(`#${k}`, way, 0); } }
+  if (!best && figures.visible && sunHigh < DARK) { gap = 40; for (const key in figure) offer(key, figure[key].way, 0); }
   if (best) { choose(best); follow = mode === 'run'; moving = false; }
 }
 
@@ -420,6 +417,7 @@ function write() {
   }
   const m = chosen && chosen !== 'orion' && !(chosen in figure) ? project(spotOf(chosen).way) : null;
   $('mark').hidden = !m || look.wide < 6;
+  $('wide').parentElement.hidden = look.wide > 45;
   if (m) $('mark').style.transform = `translate(${m[0]}px, ${m[1]}px)`;
 }
 
@@ -461,7 +459,7 @@ const [a, b, moment] = location.hash.slice(1).split(','), given = [a, b].map(Num
 stand(...(there ? given : SPOTS[0].slice(1)));
 const linked = moment ? Date.parse(moment) : NaN;
 if (linked >= FIRST && linked <= LAST) set(linked);
-else { set(Date.now(), 'live'); if (sunHigh > DARK) night(when); }
+else { set(Date.now(), 'live'); if (sunHigh > DARK) { night(when); $('hello').textContent += ' It is day there now, so the clock starts at the next nightfall.'; } }
 $('ready').hidden = false;
 $('controls').hidden = false;
 const first = visible('earth') ? seen.earth : { az: lat >= 0 ? 180 : 0, up: 25 };
@@ -474,13 +472,14 @@ function frame(ms) {
   last = ms;
   if (mode === 'run' && !document.hidden) {
     when += dt * 1000 * RUN;
-    if (when >= LAST) mode = 'set';
+    if (when >= LAST) { when = LAST; mode = 'set'; }
     if (when - noon > SOL_MS) noon += SOL_MS;
     work();
-    if (ms - spoken > 250) say();
+    if (ms - spoken > 250 || mode === 'set') say();
   } else if (mode === 'live' && ms - ticked > 1000) {
     ticked = ms;
-    when = Date.now();
+    when = Math.min(Math.max(Date.now(), FIRST), LAST);
+    if (when - noon > SOL_MS) noon += SOL_MS;
     work();
     if (ms - spoken > 20000) say();
   }

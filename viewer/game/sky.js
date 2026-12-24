@@ -51,7 +51,7 @@ function circling(p, d) {
 const poly = (x, ...c) => c.reduceRight((s, k) => s * x + k, 0), RING = star(40.589, 83.537);
 // How bright at 1 au from both the Sun and the eye, by the angle between them (Mallama and Hilton 2018). Smaller is brighter.
 const GLOW = {
-  mercury: (a) => poly(a, -.613, 6.328e-2, -1.6336e-3, 3.3644e-5, -3.4265e-7, 1.6893e-9, -3.0334e-12), venus: (a) => poly(a, -4.384, -1.044e-3, 3.687e-4, -2.814e-6, 8.938e-9),
+  mercury: (a) => poly(a, -.613, 6.328e-2, -1.6336e-3, 3.3644e-5, -3.4265e-7, 1.6893e-9, -3.0334e-12), venus: (a) => (a > 163.7 ? poly(a, 236.05828, -2.81914, 8.39034e-3) : poly(a, -4.384, -1.044e-3, 3.687e-4, -2.814e-6, 8.938e-9)),
   earth: (a) => poly(a, -3.99, -1.06e-3, 2.054e-4), moon: (a) => .21 + .026 * a + 4e-9 * a ** 4, jupiter: (a) => poly(a, -9.395, -3.7e-4, 6.16e-4), uranus: () => -7.11, neptune: () => -7,
   saturn: (a, away) => { const open = Math.abs(dot(away, RING)) / len(away); return -8.914 - 1.825 * open + .026 * a - .378 * open * Math.exp(-2.25 * a); },
   phobos: (a) => 11.8 + .033 * a, deimos: (a) => 12.89 + .03 * a,
@@ -72,6 +72,32 @@ export const sunUp = (lat, lon, ms) => { const T = daysAt(ms) / 36525; return ai
 export function nextDark(lat, lon, ms) {
   for (let k = 0; k < 24 * 6; k++) if (sunUp(lat, lon, ms + k * HOUR_MS / 6) <= DARK) return ms + k * HOUR_MS / 6;
   for (let k = 24; k < 24 * 669; k++) if (sunUp(lat, lon, ms + k * HOUR_MS) <= DARK) return ms + k * HOUR_MS;  // a polar summer
+  return null;
+}
+
+/** Whether a moon of Mars ever comes over level ground at a latitude. Both keep close to the equator, and low. */
+export const rises = (p, lat) => Math.abs(lat) < Math.acos(R_KM / p[0]) / rad + p[2] + Math.abs(p[11] - 52.8865);
+
+/** The next moment when something stands clear of the land in a dark sky, or null if there is none before `until` or within a Martian year or so.
+    key: one of BODIES, or for a fixed spot among the stars, way: its direction. edge(az): how high the land stands. */
+export function nextSight({ lat, lon, high = 0, edge, moons }, ms, until, key, way) {
+  if (moons[key] && !rises(moons[key], lat)) return null;
+  const over = (at, v, least) => { const { az, up } = aim(at, v); return up > Math.max(edge(az) + (least ? 1 : 0), least); };
+  const least = key === 'pole' ? 0 : 8, hours = Array.from({ length: 50 }, (_, k) => ground(lat, lon, ms + k * SOL_MS / 50));
+  if (way && !hours.some((at) => over(at, way, least))) return null;  // the stars come round every day, so it never clears the land
+  for (let day = 0; day < 800; day++) {
+    const from = ms + day * SOL_MS;
+    if (day > 1 && !way && !moons[key]) { const all = wanderers(ground(lat, lon, from), from, moons); if (angle(all[key].way, all.sun.way) < 11) continue; }
+    for (let h = 0, step = day < 2 ? 0.1 : 0.5; h < 24; h += step) {
+      const t = from + h * HOUR_MS, sun = t <= until ? sunUp(lat, lon, t) : 90;
+      if (t > until) return null;
+      if (sun > (way ? DARK : -5)) continue;
+      const at = ground(lat, lon, t, high);
+      if (way) { if (over(at, way, least)) return t; continue; }
+      const s = wanderers(at, t, moons)[key];
+      if (s.up > Math.max(edge(s.az) + 1, moons[key] ? 2 : 6) && !s.dark && s.mag + dimmed(s.up) < faintest(sun) - 1.5) return t;  // clearly, not just barely
+    }
+  }
   return null;
 }
 

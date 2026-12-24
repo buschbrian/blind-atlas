@@ -20,9 +20,8 @@
   <p id="hello">Drag to look around. Tap a light to see what it is.</p>
   <p id="loading" class="soft" role="status">Loading the stars.</p>
   <div id="ready" hidden>
-    <div aria-live="polite">
-      <div id="thing" class="card" hidden><h2 id="thing-name" tabindex="-1"></h2><p id="thing-says"></p><button id="closer" type="button">Look closer</button></div>
-    </div>
+    <p id="status" role="status"></p>
+    <div id="thing" class="card" hidden><h2 id="thing-name" tabindex="-1"></h2><p id="thing-says"></p><button id="closer" type="button">Look closer</button></div>
     <p id="stand"></p>
     <p id="up" class="soft"></p>
 
@@ -31,10 +30,10 @@
 
     <h2>Time</h2>
     <label id="hour-label" for="hour"></label>
-    <input id="hour" type="range" min="0" max="24" step="0.02">
+    <input id="hour" type="range" min="0" max="24" step="0.05">
     <div class="ends" aria-hidden="true"><span>noon</span><span>midnight</span><span>noon</span></div>
     <div class="chips"><button id="live" type="button" aria-pressed="false">Right now</button><button id="tonight" type="button">Next nightfall</button><button id="run" type="button" aria-pressed="false">Let the night run</button></div>
-    <p class="row"><label for="date">Another date on Earth</label><input id="date" type="date" min="2010-01-02" max="2049-12-30"></p>
+    <p class="row"><label for="date">Another date on Earth</label><input id="date" type="date" min="2010-01-02" max="2049-12-31"></p>
     <button id="photo" type="button">See the night Curiosity photographed Earth</button>
 
     <h2>Where to stand</h2>
@@ -45,13 +44,13 @@
       <summary>What is real here</summary>
       <ul>
         <li>The Sun, planets and moons stand where they really are, to within about a seventh of a degree. We checked them against NASA’s own figures for dates from 2012 to 2049.</li>
-        <li>The stars are the 8,870 that a sharp eye could see, measured by ESA’s Hipparcos satellite. Their names are the official ones.</li>
+        <li>The stars are the 8,870 that a sharp eye could see, measured by ESA’s Hipparcos satellite. </li>
         <li>The land on the horizon is real, from heights measured by NASA’s Mars Global Surveyor. The map has one height for every 7 km, so smaller hills are missing.</li>
         <li>How soon the stars come out, how much the dust dims them and the colors of the sky are our own sketch. A dust storm would hide nearly everything.</li>
         <li>Lights are drawn larger than they look, or you would not see them on a screen. Zoom in and the planets turn into disks of the right size.</li>
         <li>Phobos and Deimos are really lumpy. Here they are round.</li>
       </ul>
-      <p class="soft">Constellation lines and the outline of the Milky Way are from <a href="data/d3-celestial-license.txt">d3-celestial</a> by Olaf Frohn.</p>
+      <p class="soft">Star names are from the <a href="https://www.pas.rochester.edu/~emamajek/WGSN/IAU-CSN.txt">IAU Working Group on Star Names</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, with only the stars you can see kept. Constellation names, lines and the outline of the Milky Way are from <a href="data/d3-celestial-license.txt">d3-celestial</a> by Olaf Frohn.</p>
     </details>
     <p class="soft" id="elsewhere"><a href="explore.html">Walk around Mars</a> or <a href="restore.html">bring the sea back</a></p>
   </div>
@@ -61,6 +60,7 @@
   <div class="group"><button id="figures" type="button" aria-pressed="true">Constellations</button></div>
   <div class="group"><button id="signs" type="button" aria-pressed="true">Names</button></div>
   <div class="group"><button id="in" type="button" aria-label="Zoom in">+</button><button id="out" type="button" aria-label="Zoom out">−</button></div>
+  <div class="group" hidden><button id="wide" type="button">Wide view</button></div>
 </div>
 <p id="problem" hidden></p>
 </body>

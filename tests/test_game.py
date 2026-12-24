@@ -212,11 +212,19 @@ def test_the_sky_from_mars_agrees_with_nasa():
     for name, w in js["worst"].items():
         assert w["n"] == 64, name
         assert w["apart"] < (0.15 if name in ("jupiter", "saturn", "deimos") else 0.04), name  # degrees
-        assert w["far"] < 0.002 and w["mag"] < 0.1, name
+        assert w["far"] < 0.002 and w["mag"] < 0.1 and w["among"] < 0.15, name
         assert w["wide"] < (0.21 if name in ("phobos", "deimos") else 0.002), name  # NASA gives the longest side of a lumpy moon
     assert js["suns"] < 0.02  # the same Sun as on the page for walking around
     for p in js["poles"]:  # the still point stands due north, as high as the latitude
-        assert min(p["az"], 360 - p["az"]) < 1e-6 and p["up"] == pytest.approx(p["lat"], abs=0.35)
+        assert p["up"] == pytest.approx(p["lat"], abs=0.35) and (abs(p["lat"]) == 90 or min(p["az"], 360 - p["az"]) < 1e-6)
+    assert js["lit"] < 1e-4  # the bright side faces the Sun
+    # Earth is an evening star or a morning star by its side of the Sun, whatever the hour at the spot
+    assert js["evenings"] == [True, True, False]
+    # asked for something, the page finds a dark moment with it clear of the land, or says that there is none
+    assert all(s and s["clear"] and s["seen"] for s in js["looks"].values()), js["looks"]
+    assert js["looks"]["earth"]["days"] < 1.1 and js["looks"]["deimosFar"]["days"] > 41  # past the end of a polar summer
+    assert js["never"] == [None, None, None]
+    assert [r["rises"] for r in js["reach"]] == [True, False, True, False] and all(r["rises"] == (r["up"] > 0) for r in js["reach"]), js["reach"]
     # Curiosity's picture of January 31, 2014: 80 minutes after sunset, Earth 160 million km off with the Moon just below it
     photo = js["photo"]
     assert photo["sunset"] == pytest.approx(0, abs=0.5) and photo["earth"]["au"] * 149.6 == pytest.approx(160, abs=3)

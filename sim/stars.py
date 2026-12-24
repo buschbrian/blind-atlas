@@ -21,7 +21,7 @@ FROM public.hipparcos AS m JOIN public.hipparcos_newreduction AS h ON h.hip = m.
 NAMES = "https://www.pas.rochester.edu/~emamajek/WGSN/IAU-CSN.txt"
 FIGURES = "https://raw.githubusercontent.com/ofrohn/d3-celestial/master/data/"
 OUT, HAZE = WORLD.parent / "sky.json", WORLD.parent / "milky-way.webp"
-PLAINER = {"UMa": "Great Bear", "UMi": "Little Bear", "Lib": "Scales", "Men": "Table Mountain", "Hyi": "Water Snake", "Vir": "Maiden"}
+PLAINER = {"UMa": "Great Bear", "UMi": "Little Bear", "Lib": "Scales", "Men": "Table Mountain", "Hyi": "Water Snake", "Vir": "Maiden", "Cap": "Sea Goat", "Pup": "Stern", "Cae": "Chisel"}
 YEARS = 2027 - 1991.25  # the catalogue gives places for 1991.25
 
 
