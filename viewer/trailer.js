@@ -17,14 +17,14 @@ const PARTS = [['open', 'The fog'], ['sky', 'Pick a sky', 'gate'], ['ship', 'You
   ['truth', 'The truth'], ['captains', 'The AI captains'], ['secret', 'The secret'], ['end', 'Play it']];
 const GATES = { sky: 'ship', way: 'sail', guess: 'truth' };
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const small = () => innerWidth <= 760;
+const low = () => innerHeight <= 500 && innerWidth > innerHeight, small = () => innerWidth <= 760 && !low();
 const clamp = (x, a = 0, b = 1) => Math.min(Math.max(x, a), b);
 const ease = (x) => { const u = clamp(x); return u * u * (3 - 2 * u); };
 const during = (a, b) => ease((t - a) / (b - a));
 const number = (x) => Math.round(x).toLocaleString('en-US');
 
 const seen = new Seen();
-const stage = createGlobe({ surface: surface(seen), place: (narrow) => (narrow ? { fov: 50, x: 0, y: innerHeight * 0.1 } : { fov: 32, x: 0, y: innerHeight * 0.05 }) });
+const stage = createGlobe({ surface: surface(seen), place: () => (small() ? { fov: 50, x: 0, y: innerHeight * 0.1 } : low() ? { fov: 32, x: -innerWidth * 0.19, y: 0 } : { fov: 32, x: 0, y: innerHeight * 0.05 }) });
 const { believed, camera, project } = stage, look = stage.globe.material.uniforms, tint = sky(stage.scene, look);
 stage.controls.enabled = false;
 $('boat').style.zIndex = 1;
@@ -155,7 +155,7 @@ function frame(dt) {
   if (t > T.doubt && t < T.slide + 0.6) look.uDoubt.value.set(...(t < T.slide ? here : [f.lat, f.crew]), doubtAt(voyage.ship.track, { hour: 0, deg: 0 }, hour), during(T.doubt, T.doubt + 1) * (1 - during(T.slide, T.slide + 0.6)));
   const drew = 1400 * during(T.captains + 1.2, T.captains + 5), fix = during(T.argue, T.argue + 3);
   for (const c of captains) { c.ink.material.uniforms.uTime.value = drew; c.ink.material.uniforms.uTruth.value = fix; }
-  const covers = [$('caption'), $('scores'), $('top')].filter((n) => !n.hidden).map((n) => n.getBoundingClientRect());
+  const covers = [$('words'), $('scores'), $('top'), $('bar')].filter((n) => !n.hidden).map((n) => n.getBoundingClientRect());
   inkTime.value = t < T.way - 1 ? -1 : hour;
   stage.draw(dt, { time: hour + 9 * during(T.ship + 2, T.way) - 1, still: true, live: true, covers, shown: (group) => (group === 'captain' ? during(T.captains, T.captains + 1) * (1 - 0.85 * during(T.secret + 2, T.end - 1)) : 1 - during(T.captains, T.captains + 1.5) * 0.6),
     want: { round: 0, charted: 0, truth, reveal: 0 } });
@@ -187,7 +187,9 @@ function frame(dt) {
 // the page around the globe
 
 const gate = () => Object.keys(GATES).find((g) => t >= T[g] && t < T[GATES[g]]) ?? null;
-let said = null;
+let said = null, was = null, keys = false;
+addEventListener('keydown', () => { keys = true; }, true);
+addEventListener('pointerdown', () => { keys = false; }, true);
 function controlsAt() {
   const open = gate(), done = open && picks[open] !== null, line = SCRIPT.findLast(([start]) => start <= t)?.[1] ?? '', text = typeof line === 'function' ? line() : line;
   if (text !== said) { said = text; $('caption').textContent = text; if (!still) $('caption').animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 350, easing: 'ease-out' }); }
@@ -195,11 +197,15 @@ function controlsAt() {
   $('aim').hidden = open !== 'guess';
   $('ring').hidden = open !== 'way' || done;
   for (const id of ['skies', 'aim']) $(id).classList.toggle('done', Boolean(done));
+  const lost = document.activeElement === document.body || document.activeElement.closest('[hidden]');
+  if (keys && (open !== was || lost) && !done) (open === 'sky' ? $('skies').firstChild : open === 'way' ? $('ring').firstChild : open === 'guess' ? $('guess') : lost ? $('play') : null)?.focus({ preventScroll: true });
+  was = open;
   $('clock').hidden = !open || done || (open === 'guess' && aimed);
   if (open) $('clock').firstChild.style.transform = `scaleX(${1 - (t - T[open]) / (T[GATES[open]] - T[open])})`;
   $('scores').hidden = t < T.best - 0.6 || t >= T.secret;
   for (const [k, c] of captains.entries()) c.bar.style.transform = `scaleX(${Math.max(c.km / captains[0].km * during(T.best - 0.5 + k * 0.08, T.best + 0.9 + k * 0.08), 0.004)})`;
   $('start').hidden = t > 0 || playing;
+  if ($('card').hidden && t >= T.end) $('sail-on').hidden = saved();
   $('card').hidden = t < T.end;
   $('words').hidden = t >= T.end;
   $('time').value = t;
@@ -255,6 +261,10 @@ $('play').addEventListener('click', () => play(!playing));
 $('start').addEventListener('click', () => { play(true); $('play').focus({ preventScroll: true }); });
 $('time').max = T.over;
 $('time').addEventListener('input', () => seek(Number($('time').value)));
+$('time').addEventListener('keydown', (e) => {
+  const by = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 }[e.key];
+  if (by) { e.preventDefault(); seek(t + by); }
+});
 $('again').addEventListener('click', () => { restart(); play(true); $('play').focus({ preventScroll: true }); });
 addEventListener('keydown', (e) => {
   if (e.key === ' ' && !e.target.closest('button, a, input:not(#time)')) { e.preventDefault(); play(!playing); }
@@ -325,10 +335,9 @@ you.append(el('th', '', 'You'), el('td'), el('td', '', '?'));
 $('scores').querySelector('tbody').append(you);
 
 // the end card can hand this very shore to the game, unless a voyage is already saved there
-let saved = true;
-try { saved = Boolean(localStorage.getItem(SAVE)); } catch { /* private window */ }
-$('sail-on').hidden = saved;
+const saved = () => { try { return localStorage.getItem(SAVE) !== null; } catch { return true; /* private window */ } };
 $('sail-on').addEventListener('click', () => {
+  if (saved()) return;  // the game will offer that voyage instead
   const order = { action: 'follow', side: voyage.side, days: 6, shift: 0 };
   localStorage.setItem(SAVE, JSON.stringify({ harbour: UNKNOWN, ship: 'Wren', seed: voyage.seed, orders: [order], moved: 0, names: {}, asked: false, sure: { hour: 0, deg: 0 }, dare: null }));
 });
