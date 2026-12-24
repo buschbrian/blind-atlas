@@ -3,9 +3,11 @@
 Eight AI captains sail a flooded Mars without being told where they are. They can measure latitude but must guess how far
 east they are. Four rival chart rooms, also AI, decide what to believe, and a globe replays the maps they made.
 
-Local project. Nothing here is published.
+**[Take a ship](https://buschbrian.github.io/blind-atlas/play.html)**, or
+[watch the AI captains' expedition](https://buschbrian.github.io/blind-atlas/). Take the ship first: the expedition and
+the rest of this page give away the ending.
 
-## See it
+## See it on your own computer
 
     python3 -m http.server 8795 --bind 127.0.0.1 --directory viewer
 
@@ -14,10 +16,11 @@ to see who drew it and why it sits where it does.
 
 ## Play it
 
-With the same server running, open http://127.0.0.1:8795/play.html. Pick a ship and one of the four harbours, or start
-somewhere unknown: a random shore, under a different sky each time. Then each tap on an arrow is one order, and you have
-twelve. Fog covers the planet and clears where you sail. The page says where you were only at the end. It needs no AI
-calls, and your voyage is saved in the browser. At the end you can copy a link that dares a friend to start where you did.
+Open the link above, or http://127.0.0.1:8795/play.html with the same server running. Pick a ship and one of the four
+harbours, or start somewhere unknown: a random shore, under a different sky each time. Then each tap on an arrow is one
+order, and you have twelve. Fog covers the planet and clears where you sail. The page says where you were only at the
+end. It needs no AI calls, and your voyage is saved in the browser. At the end you can copy a link that dares a friend
+to start where you did.
 
 ## Run it
 
