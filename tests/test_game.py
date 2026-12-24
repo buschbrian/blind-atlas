@@ -13,7 +13,7 @@ from sim.export import segments
 from sim.fetch import PATH
 from sim.pack import OUT, pack
 from sim.voyage import Voyage
-from sim.world import World, wrap
+from sim.world import R_KM, SEA_LEVEL, World, wrap
 
 pytestmark = pytest.mark.skipif(not PATH.exists() or not shutil.which("node"), reason="needs the terrain and node")
 MOON = {"per_deg": 5.802, "start": 368, "period": 648.58}
@@ -110,6 +110,25 @@ def test_every_shore_in_the_trailer_goes_well_both_ways():
     for v in voyages:
         assert v["sky"] == v["given"] and v["way"] is not None and set(v["ended"]) == {"time"}
         assert 5 < v["off"] < v["ring"]  # the guess has a point, and the ring keeps its word
+
+
+def test_the_sea_refills_to_its_own_volume(world):
+    out = subprocess.run(["node", str(ROOT / "tests" / "refill.mjs")], capture_output=True, text=True, check=True)
+    js = json.loads(out.stdout)
+    rows, cols = world.z.shape
+    edges = np.sin(np.radians(90 - np.arange(rows + 1) * 180 / rows))
+    area = (R_KM**2 * 2 * np.pi / cols * -np.diff(edges))[:, None]
+    depth = np.where(world.sea, np.maximum(SEA_LEVEL - world.z, 0), 0) / 1000
+    assert js["volume"] == pytest.approx((depth * area).sum(), rel=1e-3)
+    for share, drop in js["levels"]:
+        assert (np.maximum(depth - drop, 0) * area).sum() == pytest.approx(share * js["volume"], abs=2e-3 * js["volume"])
+    # the ending says these in words
+    kg = js["volume"] * 1e12
+    assert js["volume"] / 1e6 == pytest.approx(12.8, abs=0.05)
+    assert 1 / js["full"]["europa"] == pytest.approx(200, abs=15)
+    assert js["volume"] / 0.92 / (4 * np.pi * 1560.8**2) == pytest.approx(0.45, abs=0.01)
+    assert kg * 6479**2 / 2 / 6.2e20 == pytest.approx(430_000, rel=0.01)
+    assert 1 / 3 < 0.034 * 4 * np.pi * R_KM**2 / js["volume"] < 0.4
 
 
 def test_the_famous_names_are_on_the_list():

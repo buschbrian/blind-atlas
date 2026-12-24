@@ -67,14 +67,22 @@ export const SKIES = [
 ];
 const TINTS = ['night', 'dusk', 'cloud', 'low', 'land', 'high', 'deep', 'sea', 'shoal', 'rim', 'glow', 'sun'], AIR = ['cover', 'band', 'flash', 'aurora'];
 
+/** The depth of the sea in km, for draining it. See Refill in refill.js. */
+export function depthMap({ depth, held, stepKm }, cols, rows) {
+  const km = Uint16Array.from(held, (_, k) => half(k * stepKm)), data = new Uint16Array(depth.length);  // few depths, many cells
+  for (let k = 0; k < data.length; k++) data[k] = km[depth[k]];
+  const t = new THREE.DataTexture(data, cols, rows, THREE.RedFormat, THREE.HalfFloatType);
+  return Object.assign(t, { wrapS: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, needsUpdate: true });
+}
+
 export function surface(seen) {
   return (shared, truthMap) => new THREE.ShaderMaterial({
     uniforms: { ...shared, map: { value: truthMap }, uSeen: { value: seen.texture }, uClock: { value: 0 }, uGrid: { value: 0 },
-      uHome: { value: 0 }, uDoubt: { value: new THREE.Vector4() }, uAir: { value: new THREE.Vector4(...AIR.map((k) => SKIES[0][k])) },
+      uHome: { value: 0 }, uDepth: { value: null }, uDrop: { value: 0 }, uDoubt: { value: new THREE.Vector4() }, uAir: { value: new THREE.Vector4(...AIR.map((k) => SKIES[0][k])) },
       ...Object.fromEntries(TINTS.map((k) => [k, { value: new THREE.Vector3(...SKIES[0][k]) }])) },
     vertexShader: `varying vec3 p; varying vec3 n; varying vec3 eye;
       void main() { p = position; n = normalMatrix * normal; vec4 v = modelViewMatrix * vec4(position, 1.); eye = -v.xyz; gl_Position = projectionMatrix * v; }`,
-    fragmentShader: `uniform sampler2D map, uSeen; uniform float uReveal, uGrid, uTime, uClock, uHome;
+    fragmentShader: `uniform sampler2D map, uSeen, uDepth; uniform float uReveal, uGrid, uTime, uClock, uHome, uDrop;
       uniform vec3 night, dusk, cloud, low, land, high, deep, sea, shoal, rim, sun; uniform vec4 uAir, uDoubt;
       varying vec3 p; varying vec3 n; varying vec3 eye;
       float hash(vec3 x) { x = fract(x * .3183099 + .1) * 17.; return fract(x.x * x.y * x.z * (x.x + x.y + x.z)); }
@@ -111,12 +119,19 @@ export function surface(seen) {
         dx.x -= floor(dx.x + .5); dy.x -= floor(dy.x + .5);
         vec2 spot = uv - vec2(s.r / 360., s.g / 180.) * (1. - uReveal);
         vec3 real = textureGrad(map, spot, dx, dy).rgb, soft = real * 2.;
+        float dry = 0.;
+        if (uDrop > 0.) {  // the sea has been drained, and stands uDrop km below its shore
+          float stands = texture2D(uDepth, spot).r - uDrop, blue = smoothstep(-.02, .05, real.b - real.r);
+          dry = blue * (1. - smoothstep(-.012, .012, stands)) * uReveal;
+          real += vec3(.03, .16, .17) * blue * (1. - smoothstep(0., .5, stands)) * min(uDrop * 4., 1.);
+          real = mix(real, mix(vec3(.10, .028, .014), vec3(.50, .20, .10), smoothstep(.10, .75, sqrt(dot(textureGrad(map, spot, dx, dy).rgb, vec3(.3, .5, .2))))), dry);
+        }
         // the picture is coarser than the screen: average around the spot and roughen the edge, so the shore is not made of squares
         vec2 near = vec2(.10 / 360. / max(c, .05), .10 / 180.);
         for (int k = 0; k < 6; k++) { float a = float(k) * 1.0472 + .3; soft += textureGrad(map, spot + near * vec2(cos(a), sin(a)), dx, dy).rgb; }
         soft /= 8.;
         float rough = puff(q * 520., 3) - .44, wet = (soft.b - soft.r) / (soft.b + soft.r + .02);
-        float wash = smoothstep(-.10, .10, wet + rough * .5), tone = sqrt(dot(soft, vec3(.3, .5, .2)));
+        float wash = smoothstep(-.10, .10, wet + rough * .5) * (1. - dry), tone = sqrt(dot(soft, vec3(.3, .5, .2)));
         float relief = clamp(pow(dot(real, vec3(.3, .5, .2)) / max(dot(soft, vec3(.3, .5, .2)), .002), 1.6), .35, 2.4);
         float grain = .70 + .66 * puff(q * 300., 4);
         vec3 rock = mix(low, land, smoothstep(.08, .34, tone));

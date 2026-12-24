@@ -63,7 +63,11 @@ summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 #home .big { font-size: 34px; font-weight: 650; line-height: 1.1; letter-spacing: -0.01em; margin: 0 0 4px; }
 #home ul { margin: 0 0 10px; padding: 0; list-style: none; }
 #home li { padding: 5px 0; border-top: 1px solid rgba(160, 200, 215, 0.14); }
-#home input { width: 100%; margin-top: 8px; padding: 8px; border-radius: 8px; border: 1px solid rgba(160, 200, 215, 0.3); background: #05080d; color: inherit; font: inherit; font-size: 13px; }
+#poured { width: 100%; margin: 4px 0 8px; accent-color: var(--gold); }
+#bill { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 8px; }
+#bill dt { font-size: 12px; color: #b4c2ca; }
+#bill dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#home input[readonly] { width: 100%; margin-top: 8px; padding: 8px; border-radius: 8px; border: 1px solid rgba(160, 200, 215, 0.3); background: #05080d; color: inherit; font: inherit; font-size: 13px; }
 #labels .real { font-weight: 500; opacity: 0.85; letter-spacing: 0.02em; }
 #labels.revealed .lander { color: var(--gold); }
 #home section { border-color: rgba(160, 200, 215, 0.18); }

@@ -20,7 +20,7 @@ to see who drew it and why it sits where it does.
 Open the link above, or http://127.0.0.1:8795/play.html with the same server running. Pick a ship and one of the four
 harbours, or start somewhere unknown: a random shore, under a different sky each time. Then each tap on an arrow is one
 order, and you have twelve. Fog covers the planet and clears where you sail. The page says where you were only at the
-end. It needs no AI calls, and your voyage is saved in the browser. At the end you can copy a link that dares a friend
+end, and then lets you drain the sea and refill it with ice from Europa. It needs no AI calls, and your voyage is saved in the browser. At the end you can copy a link that dares a friend
 to start where you did.
 
 ## Run it
