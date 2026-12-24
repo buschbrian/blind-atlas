@@ -564,7 +564,10 @@ function offerRefill() {
   const next = el('p'), link = el('a', '', 'Bring it back');
   link.href = 'restore.html';
   next.append('Want to do the whole job? ', link, ': air, warmth and water, in twelve centuries.');
-  $('refill').append(next);
+  const walk = el('p'), there = el('a', '', 'walk around Mars');
+  there.href = 'explore.html';
+  walk.append('Or ', there, ' as it is today, and stand where you sailed.');
+  $('refill').append(next, walk);
   $('refill').hidden = false;
 }
 

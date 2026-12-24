@@ -227,6 +227,33 @@ Our own sketch:
   the same everywhere. Each added millibar of CO₂ warms by 0.3 °C.
 - Clouds, frost, dust storms, the loss of water to the air, and the weight of the sea are left out or only drawn.
 
+## Walk Around Mars
+
+`viewer/explore.html` is Mars as it is today, to walk around on. A tap stands you somewhere: what the place is called and why, its
+height, air and sky, and a cut through the land. There is a tour of eight stops, a search, places from Earth to lay on the ground,
+and eight things to find. Only the ending of the game and Bring It Back link to it. It needs no server, key or account: everything
+is worked out in the browser from files in `viewer/data/`. The address holds the spot, so a link leads back to it.
+
+- `viewer/game/place.js` works out a spot and `viewer/game/now.js` the time there. `tests/test_game.py` holds both to the Python
+  terrain and to the published examples.
+- `sim/names.py` writes `places.json`, the 1,928 places named by the IAU apart from the light and dark patches, with their
+  stories in the list's own words. The list gives round places a width and the rest a length, so a spot inside the box around a
+  canyon counts as near it, not in it. One small place is listed as going all the way round the pole, and gets a box from its size.
+- `sim/shapes.py` writes `shapes.json`, the outlines of five places from Natural Earth 1:110m, and Utah's from its legal corners.
+  They keep their true size on the smaller planet, measured out from their middle, so they bend a little.
+- The time, the season and where the Sun stands are NASA's
+  [Mars24 algorithm](https://www.giss.nasa.gov/tools/mars24/help/algorithm.html) (Allison and McEwen 2000). An hour is a 24th
+  of a Martian day. The Sun's latitude leaves out the algorithm's last 0.25 degree term, which turns it into the other kind of
+  latitude: the terrain map counts latitude from the center of the planet.
+- Earth's place in the sky is from JPL's [approximate positions of the planets](https://ssd.jpl.nasa.gov/planets/approx_pos.html),
+  table 1.
+- Phobos is 22.2 km wide, 9,376 km from the center of Mars, on an orbit tilted by 1.08 degrees. Its size is given where it stands
+  highest. Like the rest of the game, the page takes it as hidden beyond 70.4 degrees.
+- The air is the 6 mbar sketch from Bring It Back, with no seasons or weather, which move the real figure by a quarter or so. The
+  warmth is the same sketch: a yearly average that knows only the latitude. The page says that both are rough.
+- Water boils where its vapor pressure (Magnus formula) equals that air. Below 6.12 mbar it cannot be liquid.
+- Landing sites are from the PDS Orbital Data Explorer. InSight, Perseverance and Zhurong are from Wikipedia's list.
+
 ## The record
 
 Every question and answer goes into `runs/<name>/ledger.jsonl`. A replay uses the ledger and makes no calls. If the

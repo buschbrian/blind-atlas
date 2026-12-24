@@ -9,7 +9,8 @@ east they are. Four rival chart rooms, also AI, decide what to believe, and a gl
 the rest of this page give away the ending.
 
 When you know where you were, [bring it back](https://buschbrian.github.io/blind-atlas/restore.html): twelve centuries to give
-the harbours their sea again. It gives away the ending too.
+the harbours their sea again. Or [walk around the place](https://buschbrian.github.io/blind-atlas/explore.html) as it is today,
+and stand wherever you like. Both give away the ending too.
 
 ## See it on your own computer
 
