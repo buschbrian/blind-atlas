@@ -156,6 +156,7 @@ function cut(lat, lon, s) {
 }
 function heavens(s, now, time, lat) {
   const earth = earthSeen(Date.now()), up = Math.round(time.up);
+  $('night').href = `sky.html#${here.lat.toFixed(2)},${here.lon.toFixed(2)}`;
   $('now').textContent = `It is ${hourOf(time.hour)} by the Sun, in ${season(now.ls, lat)}. ${time.up > DOWN ? `The Sun is ${Math.max(up, 0)}° up.` : 'The Sun is down.'} ${earth.apart < 8 ? 'Earth is lost in its glare' : `Earth is ${earth.evening ? 'an evening' : 'a morning'} star, ${Math.round(earth.apart)}° from the Sun`}, and a message home takes ${Math.round(earth.minutes)} minutes.`;
   const draw = [['Our Moon from Earth', WIDTHS.moon, '#d9dde0', 50], ['The Sun from Mars', WIDTHS.marsSun, '#fff1cf', 150], ['Phobos from here', s.phobos?.wide ?? 0, '#a08c7d', 250]], g = $('sky');
   g.replaceChildren(...draw.flatMap(([text, wide, fill, x]) => [wide ? svg('circle', { cx: x, cy: 28, r: wide * 48, fill }) : svg('text', { x, y: 31, 'text-anchor': 'middle' }, 'never rises'), svg('text', { x, y: 70, 'text-anchor': 'middle' }, text)]));

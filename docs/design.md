@@ -254,6 +254,38 @@ is worked out in the browser from files in `viewer/data/`. The address holds the
 - Water boils where its vapor pressure (Magnus formula) equals that air. Below 6.12 mbar it cannot be liquid.
 - Landing sites are from the PDS Orbital Data Explorer. InSight, Perseverance and Zhurong are from Wikipedia's list.
 
+## The Sky from Mars
+
+`viewer/sky.html` is the sky from any spot on Mars, at any moment from 2010 to 2049. You look around, tap a light to learn what it is,
+let the night run, or jump to the next good look at something. Walk Around Mars links to it, and nothing before the game's ending does.
+The address holds the spot, and the moment too unless the page is showing right now.
+
+- `viewer/game/sky.js` works out where everything stands. `sim/moons.py` saves 704 answers from NASA's
+  [Horizons](https://ssd.jpl.nasa.gov/horizons/) service in `tests/horizons.json`: eleven bodies from four spots between 2012 and 2049.
+  Jupiter, Saturn and Deimos agree to 0.15 degrees and the rest to 0.04. The height of the ground counts too: from the top of Olympus
+  Mons it moves Phobos by a seventh of a degree.
+- The planets are JPL's approximate positions, table 1. Our Moon is the short series of the Astronomical Almanac. Light takes its time
+  to arrive, and that is counted.
+- Mars's pole and spin are the IAU values of 2009, from NAIF's `pck00010.tpc`, which Horizons uses too. Up is square to the slightly
+  flat planet, so the still point of the sky stands up to 0.34 degrees higher than the map's latitude. Walk Around Mars takes
+  Mars as round and can differ by that much.
+- Phobos and Deimos are ellipses that slowly turn, fitted by `sim/moons.py` to Horizons from 2010 to 2050. The fits stay within 6 km
+  and 79 km. Both go dark in the shadow of Mars, which is taken as a cylinder.
+- Brightness is from Mallama and Hilton (2018). Two places differ from Horizons on purpose: it gives the moons of Mars one brightness
+  at every phase, and it leaves out Saturn's rings past 6.5 degrees.
+- The stars are ESA's Hipparcos catalogue down to magnitude 6.5: brightness from the 1997 edition, places and distances from the 2007
+  one, moved on to 2027. Harvard's copy of the 1997 edition has four more, which are missing from the 2007 one. A distance is given only
+  where it is known to a tenth. Names are from the IAU Working Group on Star Names, [its list](https://www.pas.rochester.edu/~emamajek/WGSN/IAU-CSN.txt)
+  ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), cut down to the stars that are drawn.
+- Constellation names and lines and the outline of the Milky Way are from [d3-celestial](https://github.com/ofrohn/d3-celestial). Its license is
+  next to the data. `sim/stars.py` packs all of it.
+- The skyline is the terrain map, out to 750 km, with the curve of Mars. It has one height for every 7 km, so there are no small hills.
+- Curiosity's picture of Earth is [PIA17936](https://science.nasa.gov/photojournal/bright-evening-star-seen-from-mars-is-earth):
+  January 31, 2014, about 80 minutes after sunset, with the Moon just below Earth. The page puts them the same way, and a test holds it.
+
+Our own sketch: the colors of the sky, how soon the stars come out (all of them with the Sun 14 degrees down), and the dust, which takes
+0.54 magnitudes from overhead and more near the horizon.
+
 ## The record
 
 Every question and answer goes into `runs/<name>/ledger.jsonl`. A replay uses the ledger and makes no calls. If the

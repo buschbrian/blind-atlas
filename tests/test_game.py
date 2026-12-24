@@ -205,6 +205,61 @@ def test_the_clock_on_mars_agrees_with_nasa():
     assert js["before"]["evening"] and not js["after"]["evening"]  # Earth passes from the evening to the morning as it overtakes
 
 
+def test_the_sky_from_mars_agrees_with_nasa():
+    out = subprocess.run(["node", str(ROOT / "tests" / "sky.mjs")], capture_output=True, text=True, check=True)
+    js = json.loads(out.stdout)
+    # 704 places in the sky from NASA's Horizons service (sim/moons.py), from four spots between 2012 and 2049
+    for name, w in js["worst"].items():
+        assert w["n"] == 64, name
+        assert w["apart"] < (0.15 if name in ("jupiter", "saturn", "deimos") else 0.04), name  # degrees
+        assert w["far"] < 0.002 and w["mag"] < 0.1 and w["among"] < 0.15, name
+        assert w["wide"] < (0.21 if name in ("phobos", "deimos") else 0.002), name  # NASA gives the longest side of a lumpy moon
+    assert js["suns"] < 0.02  # the same Sun as on the page for walking around
+    for p in js["poles"]:  # the still point stands due north, as high as the latitude
+        assert p["up"] == pytest.approx(p["lat"], abs=0.35) and (abs(p["lat"]) == 90 or min(p["az"], 360 - p["az"]) < 1e-6)
+    assert js["lit"] < 1e-4  # the bright side faces the Sun
+    # Earth is an evening star or a morning star by its side of the Sun, whatever the hour at the spot
+    assert 19 < js["olympus"]["km"] < 22 and 0.1 < js["olympus"]["moves"] < 0.17, js["olympus"]
+    assert js["evenings"] == [True, True, False]
+    # asked for something, the page finds a dark moment with it clear of the land, or says that there is none
+    assert all(s and s["clear"] and s["seen"] for s in js["looks"].values()), js["looks"]
+    assert js["looks"]["earth"]["days"] < 1.1 and js["looks"]["deimosFar"]["days"] > 41  # past the end of a polar summer
+    assert js["never"] == [None, None, None]
+    assert [r["rises"] for r in js["reach"]] == [True, False, True, False] and all(r["rises"] == (r["up"] > 0) for r in js["reach"]), js["reach"]
+    # Curiosity's picture of January 31, 2014: 80 minutes after sunset, Earth 160 million km off with the Moon just below it
+    photo = js["photo"]
+    assert photo["sunset"] == pytest.approx(0, abs=0.5) and photo["earth"]["au"] * 149.6 == pytest.approx(160, abs=3)
+    assert -0.12 < photo["moon"]["up"] - photo["earth"]["up"] < -0.09 and abs(photo["moon"]["az"] - photo["earth"]["az"]) < 0.03
+    # Mount Sharp stands over Gale: about 2.8 km up at 20 km away
+    assert js["belts"] == 6 and 6 < js["sharp"] < 9 and js["north"] < 4
+    assert 3 < js["dusk"]["hours"] < 8 and js["dusk"]["up"] <= -12 < js["dusk"]["before"]
+    assert js["summer"]["days"] > 100 and js["summer"]["up"] <= -12  # near the pole the night is months away
+    midsummer, equinox = js["shadow"]  # Phobos misses the shadow of Mars at midsummer, and spends 42 degrees of each round in it at the equinox
+    assert midsummer == 0 and equinox == pytest.approx(42.4 / 360, abs=0.01)
+
+
+def test_the_stars_are_sound():
+    sky = json.loads((ROOT / "viewer" / "data" / "sky.json").read_text(encoding="utf-8"))
+    stars = np.array(sky["stars"]).reshape(-1, 4) / [1000, 1000, 100, 100]
+    assert len(stars) == 8870 and (np.diff(stars[:, 2]) >= 0).all() and stars[-1, 2] <= 6.5
+    where = {name: (*stars[k, :3], home) for k, name, home, _ in sky["named"]}
+    for name, ra, dec, mag, home in (("Sirius", 101.28, -16.72, -1.44, "CMa"), ("Betelgeuse", 88.79, 7.41, 0.45, "Ori"), ("Rigil Kentaurus", 219.87, -60.83, -0.01, "Cen"), ("Polaris", 37.95, 89.26, 1.97, "UMi")):
+        assert where[name][0] == pytest.approx(ra, abs=0.4) and where[name][1] == pytest.approx(dec, abs=0.02)
+        assert where[name][2] == pytest.approx(mag, abs=0.05) and where[name][3] == home
+    assert {n[1]: n[3] for n in sky["named"]}["Sirius"] == 8.6  # light years
+    homes = {f[0] for f in sky["figures"]}
+    assert len(homes) == 88 and {n[2] for n in sky["named"]} <= homes and {key for key, _ in sky["lines"]} == homes
+    # the ends of the lines are stars
+
+    def ways(ra, dec):
+        ra, dec = np.radians(ra), np.radians(dec)
+        return np.stack([np.cos(dec) * np.cos(ra), np.cos(dec) * np.sin(ra), np.sin(dec)], -1)
+
+    ends = np.array([p for _, lines in sky["lines"] for line in lines for p in zip(line[::2], line[1::2], strict=True)])
+    gap = np.degrees(np.arccos(np.clip((ways(*ends.T) @ ways(stars[:, 0], stars[:, 1]).T).max(1), -1, 1)))
+    assert np.quantile(gap, 0.95) < 0.1
+
+
 def test_the_famous_names_are_on_the_list():
     names = {n[0]: n[1:] for n in json.loads((ROOT / "viewer" / "data" / "names.json").read_text())}
     famous = (ROOT / "viewer" / "play.js").read_text().split("const FAMOUS = [")[1].split("]")[0].replace("\n", "").replace("'", "").split(",")
