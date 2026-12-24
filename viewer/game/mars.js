@@ -17,10 +17,10 @@ export function living(world) {
   const start = planet([]);
   return (shared, truthMap) => new THREE.ShaderMaterial({
     uniforms: { map: { value: truthMap }, uGround: { value: heights(world) }, uClock: { value: 0 }, uDrop: { value: 9 }, uAir: { value: start.air },
-      uWarm: { value: start.warm }, uWater: { value: 0 }, uView: { value: new THREE.Vector2() }, glow: { value: new THREE.Vector3(.40, .24, .14) }, sun: { value: new THREE.Vector3(-.5, .55, .7) } },
+      uWarm: { value: start.warm }, uWater: { value: 0 }, uDark: { value: .22 }, uView: { value: new THREE.Vector2() }, glow: { value: new THREE.Vector3(.40, .24, .14) }, sun: { value: new THREE.Vector3(-.5, .55, .7) } },
     vertexShader: `varying vec3 p; varying vec3 n; varying vec3 eye;
       void main() { p = position; n = normalMatrix * normal; vec4 v = modelViewMatrix * vec4(position, 1.); eye = -v.xyz; gl_Position = projectionMatrix * v; }`,
-    fragmentShader: `uniform sampler2D map, uGround; uniform float uClock, uDrop, uAir, uWarm, uWater; uniform vec2 uView; uniform vec3 glow, sun;
+    fragmentShader: `uniform sampler2D map, uGround; uniform float uClock, uDrop, uAir, uWarm, uWater, uDark; uniform vec2 uView; uniform vec3 glow, sun;
       varying vec3 p; varying vec3 n; varying vec3 eye;
       float hash(vec3 x) { x = fract(x * .3183099 + .1) * 17.; return fract(x.x * x.y * x.z * (x.x + x.y + x.z)); }
       float noise(vec3 x) {
@@ -33,7 +33,7 @@ export function living(world) {
       void main() {
         vec3 q = normalize(p), N = normalize(n), V = normalize(eye), L = normalize(sun);
         float lat = degrees(asin(clamp(q.y, -1., 1.))), lon = degrees(atan(-q.z, q.x)), c = sqrt(max(1. - q.y * q.y, 0.));
-        float facing = max(dot(N, V), 0.), light = .22 + 1.05 * max(dot(N, L), 0.), wide = max(fwidth(lat), .001);
+        float facing = max(dot(N, V), 0.), light = uDark + 1.05 * max(dot(N, L), 0.), wide = max(fwidth(lat), .001);
         vec2 uv = vec2(lon / 360., lat / 180. + .5), dx = dFdx(uv), dy = dFdy(uv);
         dx.x -= floor(dx.x + .5); dy.x -= floor(dy.x + .5);
         vec3 real = textureGrad(map, uv, dx, dy).rgb;

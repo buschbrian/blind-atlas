@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Blind Atlas: walk around Mars</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23b5552f'/%3E%3Cpath d='M6 18q5-8 10-3t10-5' fill='none' stroke='%23ffe9c4' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="play.css">
+<link rel="stylesheet" href="explore.css">
+<script type="module" src="explore.js"></script>
+</head>
+<body>
+<canvas id="globe" aria-label="Mars as it is today. Drag to turn it, tap to stand somewhere. The search box and the tour do the same."></canvas>
+<div id="labels" class="revealed" aria-hidden="true"></div>
+<div id="pin" hidden aria-hidden="true"></div>
+
+<main id="panel">
+  <div id="choose">
+    <h1>Walk Around Mars</h1>
+    <p>This is Mars as it is today. Tap anywhere to stand there.</p>
+    <p class="soft">The paler lowlands are the floor of the old sea in the game.</p>
+    <p id="loading" class="soft" role="status">Loading Mars.</p>
+  </div>
+
+  <div id="spot" hidden>
+    <div aria-live="polite">
+      <p id="found" class="card" hidden></p>
+      <h1 id="name"></h1>
+      <p id="what"></p>
+      <p id="story"></p>
+    </div>
+    <div id="step" class="chips" hidden><button id="next" type="button">Next stop</button><button id="leave" type="button">Leave the tour</button></div>
+    <dl id="facts"></dl>
+    <figure><figcaption id="cut-says"></figcaption><svg id="cut" viewBox="0 0 300 110" role="img"></svg></figure>
+    <h2>The sky here</h2>
+    <p id="now"></p>
+    <figure><svg id="sky" viewBox="0 0 300 74" role="img"></svg><figcaption id="moon"></figcaption></figure>
+    <h2>How big is it?</h2>
+    <p class="soft">Lay a place from Earth here, at its true size.</p>
+    <div id="sizes" class="chips"></div>
+  </div>
+
+  <div id="ways" hidden>
+    <button id="tour" class="main" type="button">Take the tour</button>
+    <form id="search" role="search"><input id="query" type="search" aria-label="Find a place on Mars" placeholder="Find a place, or try “Utah”" autocomplete="off"><button>Find</button></form>
+    <div id="matches" class="chips" aria-live="polite"></div>
+    <button id="anywhere" type="button">Take me anywhere</button>
+    <details id="hunt"><summary id="tally"></summary><p class="soft">The tour does not count. You have to get there yourself.</p><ul id="finds"></ul></details>
+    <details>
+      <summary>What is real here</summary>
+      <ul>
+        <li>The heights were measured from orbit by NASA’s Mars Global Surveyor. The names and their stories come from the official list.</li>
+        <li>The time, the sunlight and Earth’s place in the sky are worked out for this moment from published formulas.</li>
+        <li>The air is an estimate from height alone. The real figure swings with the seasons and the weather.</li>
+        <li>The warmth is only a rough yearly average for that far north or south. Days and nights, summers and winters are far apart on Mars.</li>
+        <li>Corrow, Tamsin, Ostrel and Hask are made up. Whether a sea ever stood there is still argued about.</li>
+      </ul>
+    </details>
+    <p class="soft" id="elsewhere"><a href="restore.html">Bring the sea back</a> or <a href="play.html">sail it</a></p>
+  </div>
+</main>
+
+<div id="controls" hidden>
+  <div class="group"><button id="light" type="button" aria-pressed="false">Sunlight right now</button></div>
+  <div class="group"><button id="signs" type="button" aria-pressed="true">Names</button></div>
+</div>
+<p id="problem" hidden></p>
+</body>
+</html>

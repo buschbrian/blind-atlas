@@ -145,12 +145,13 @@ function finish(all, ground) {
     if (!t.air) what.push(`its air is ${Math.round(t.mbar)} millibars, not ${BOIL_MBAR}`);
     return el('li', '', `${t.name}: ${list(what)}.`);
   });
-  const again = el('button', 'main', 'Try another twelve'), back = el('p', 'soft'), a = el('a', '', 'Sail the old sea'), why = el('ul');
+  const again = el('button', 'main', 'Try another twelve'), back = el('p', 'soft'), a = el('a', '', 'Sail the old sea'), walk = el('a', '', 'walk around Mars today'), why = el('ul');
   why.append(...lacks);
   again.type = 'button';
   again.addEventListener('click', () => { done = []; now = planet(done); store(); start(); });
   a.href = 'play.html';
-  back.append(a);
+  walk.href = 'explore.html';
+  back.append(a, ' or ', walk);
   $('done').replaceChildren(
     el('p', '', ground ? `${share > 0.9 ? 'Nearly all' : share < 0.01 ? 'Less than 1%' : `About ${Math.round(share * 100)}%`} of Mars is open ground, where nobody needs a sealed suit.` : 'There is still nowhere to stand without a sealed suit.'),
     ...(lacks.length ? [why] : []),

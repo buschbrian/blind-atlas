@@ -1,0 +1,37 @@
+/* Walk Around Mars. style.css and play.css hold the rest. */
+#pin { position: fixed; left: -9px; top: -9px; width: 18px; height: 18px; border: 3px solid var(--gold); border-radius: 50%; box-shadow: 0 0 0 2px rgba(5, 8, 13, 0.7), inset 0 0 0 2px rgba(5, 8, 13, 0.7); pointer-events: none; }
+#what { color: #b4c2ca; font-size: 13px; }
+#facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 12px 0; border-top: 1px solid rgba(160, 200, 215, 0.18); padding-top: 12px; }
+#facts dt { font-size: 12px; color: #b4c2ca; }
+#facts dd { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+#facts small { display: block; font-size: 12px; font-weight: 400; color: #b4c2ca; line-height: 1.35; margin-top: 2px; }
+figure { margin: 0 0 12px; }
+figure svg { width: 100%; display: block; }
+figcaption { font-size: 12px; color: #b4c2ca; line-height: 1.4; }
+figure text { font: 10px Inter, system-ui, sans-serif; fill: #d5dfe4; }
+#cut text { paint-order: stroke; stroke: #1a0f0b; stroke-width: 2.5px; }
+#now { margin-bottom: 12px; }
+#cut .rock { fill: #8d472c; stroke: #e39a6d; stroke-width: 1.2; }
+#cut .shore { stroke: #7fc4dd; stroke-dasharray: 4 3; }
+#cut .you { stroke: var(--gold); stroke-width: 1.5; }
+#step { margin: 0 0 12px; }
+#next { background: var(--gold); border-color: var(--gold); color: #1b1305; font-weight: 650; }
+#ways { border-top: 1px solid rgba(160, 200, 215, 0.18); padding-top: 14px; margin-top: 14px; }
+#choose:not([hidden]) ~ #ways { border: 0; padding: 0; margin-top: 4px; }
+#search { display: flex; gap: 6px; margin: 10px 0; }
+#query { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 7px 11px; min-height: 40px; color: inherit; background: #05080d; border: 1px solid rgba(160, 200, 215, 0.3); border-radius: 9px; }
+#query::placeholder { color: #9fb0ba; font-size: 13px; }
+#matches:not(:empty) { margin-bottom: 10px; }
+#matches p { margin: 0; font-size: 13px; }
+#anywhere { width: 100%; min-height: 42px; }
+#hunt p { margin: 8px 0 0; }
+#ways ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
+#ways li { padding: 6px 0; border-top: 1px solid rgba(160, 200, 215, 0.14); }
+#finds li::before { content: '○ '; color: #b4c2ca; }
+#finds li.got { color: var(--gold); }
+#finds li.got::before { content: '★ '; color: var(--gold); }
+#elsewhere { margin: 14px 0 0; }
+#labels.revealed .home { font-weight: 700; }
+@media (max-width: 760px) {
+  #panel:has(#spot:not([hidden])) { max-height: 50%; }
+}

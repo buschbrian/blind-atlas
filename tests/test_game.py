@@ -151,6 +151,42 @@ def test_bringing_it_back_takes_every_century():
     assert js["most"]["km2"] > 0.9 * 4 * np.pi * R_KM**2 and not js["most"]["alive"]  # the other way to play: land, no sea
 
 
+def test_standing_on_mars(world):
+    out = subprocess.run(["node", str(ROOT / "tests" / "place.mjs")], capture_output=True, text=True, check=True)
+    js = json.loads(out.stdout)
+    rows, cols = world.z.shape
+    for s in js["spots"].values():
+        assert s["km"] * 1000 == pytest.approx(world.z[int((90 - s["lat"]) * rows / 180), int(s["lon"] * cols / 360)], abs=6)
+    s = js["spots"]
+    assert s["peak"]["km"] > 21 and s["peak"]["boils"] is None and s["peak"]["mbar"] < 1
+    assert s["olympus"]["near"]["name"] == "Hera Patera"  # the crater at the top is a place of its own
+    assert s["hellas"]["km"] < -7.5 and s["hellas"]["mbar"] > 12 and 8 < s["hellas"]["boils"] < 13
+    assert s["corrow"]["km"] == pytest.approx(SEA_LEVEL / 1000, abs=0.5)
+    assert s["gale"]["near"]["name"] == "Aeolis Mons"  # the mountain inside Gale: the smaller place wins
+    assert s["hellas"]["near"]["origin"] == "Town in California, USA."  # the lowest crater on Mars is named Badwater
+    assert "Marineris" not in s["far"]["near"]["name"]  # a canyon's length is not its width
+    assert s["seam"]["near"]["name"] == "Meridiani Planum" and s["seam"]["near"]["inside"]  # across 0 degrees east
+    assert all(d["long"]["hours"] == pytest.approx(12.33) for d in js["days"][:1])
+    assert js["days"][2]["long"]["hours"] == pytest.approx(24.66) and js["days"][2]["short"]["hours"] == 0
+    assert js["phobos"][3] is None and js["phobos"][0]["wide"] == pytest.approx(0.212, abs=0.003)  # about 2/5 of our Moon
+    # five degrees each way on Earth, at its size and not Mars's
+    assert js["utah"]["south"] == pytest.approx(444, rel=0.02) and js["utah"]["tall"] == pytest.approx(556, rel=0.02)
+    assert js["slice"][0] == 600 and js["slice"][1] < 100
+
+
+def test_the_clock_on_mars_agrees_with_nasa():
+    out = subprocess.run(["node", str(ROOT / "tests" / "place.mjs")], capture_output=True, text=True, check=True)
+    js = json.loads(out.stdout)
+    # the worked examples on the Mars24 page
+    assert js["t0"]["ls"] == pytest.approx(277.18758, abs=1e-4) and js["t0"]["eot"] == pytest.approx(-5.18774, abs=1e-4)
+    assert js["t0"]["mean"] == pytest.approx(23.99425, abs=1e-4) and js["t0"]["lon"] == pytest.approx(360 - 174.726, abs=1e-3)
+    assert min(js["spirit"]["hour"], 24 - js["spirit"]["hour"]) < 0.001 and 90 - js["spirit"]["up"] == pytest.approx(151.94, abs=0.3)
+    # Mars was closest to Earth on January 12, 2025, at 0.642 au, and behind the Sun in early January 2026
+    assert js["closest"]["au"] == pytest.approx(0.642, abs=0.002) and abs(js["closest"]["ms"] / 864e5 - 20100) < 1.5
+    assert js["behind"]["apart"] < 2 and abs(js["behind"]["ms"] / 864e5 - 20462) < 5
+    assert js["before"]["evening"] and not js["after"]["evening"]  # Earth passes from the evening to the morning as it overtakes
+
+
 def test_the_famous_names_are_on_the_list():
     names = {n[0]: n[1:] for n in json.loads((ROOT / "viewer" / "data" / "names.json").read_text())}
     famous = (ROOT / "viewer" / "play.js").read_text().split("const FAMOUS = [")[1].split("]")[0].replace("\n", "").replace("'", "").split(",")
