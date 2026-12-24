@@ -1,4 +1,4 @@
-import { correct, DAY, forGlobe, grade, landfall, luck, ORDERS, Voyage } from './game/voyage.js';
+import { correct, DAY, doubtAt, forGlobe, grade, landfall, luck, ORDERS, Voyage } from './game/voyage.js';
 import { bearing, KM_PER_DEG, kmBetween, loadWorld, mod, step } from './game/world.js';
 import { Seen, SKIES, sky, surface } from './game/planet.js';
 import { $, at, correction, createGlobe, el, rad } from './globe.js';
@@ -71,11 +71,7 @@ function stored() {
 
 // how far off the guess may be
 
-/** In degrees, right about four times in five. The growth is fitted to 200 voyages: 18 km a day at first, then slower. */
-function doubt(hour = ship.hour, lat = ship.starLat) {
-  const drift = 560 * (1 - Math.exp(-Math.max(hour - game.sure.hour, 0) / DAY / 21));
-  return Math.hypot(game.sure.deg, drift / (KM_PER_DEG * Math.cos(lat * rad)));
-}
+const doubt = (hour = ship.hour) => doubtAt(ship.track, game.sure, hour);
 /** Something showed where the ship was at an hour, to within deg. */
 function settle(hour, deg) {
   const was = { ...game.sure }, now = doubt();
@@ -326,7 +322,7 @@ async function advise(result) {
     card(`${unknown() ? 'You are back where you set out' : 'You saw your own harbour'}, which lies at 0°. You thought you were ${degrees(off)} of it.`, 'Set my guess right', (box) => {
       move(-off);
       settle(home.hour, 0.5);
-      box.replaceChildren(el('p', '', 'Done. From here on you draw from the right place.'));
+      box.replaceChildren(el('p', '', 'Done. Your guess is close to right again.'));
     });
     return;
   }
@@ -497,7 +493,7 @@ async function goHome() {
 function record(km) {
   let best = null;
   try { best = JSON.parse(localStorage.getItem(BEST)); } catch { /* unreadable: start again */ }
-  if (Number.isFinite(best?.km) && best.km > km) return `Your best is ${number(best.km)} km${SHIPS.includes(best.ship) ? `, in the ${best.ship}` : ''}.`;
+  if (Number.isFinite(best?.km) && best.km < 1e5 && best.km > km) return `Your best is ${number(best.km)} km${SHIPS.includes(best.ship) ? `, in the ${best.ship}` : ''}.`;
   try { localStorage.setItem(BEST, JSON.stringify({ km, ship: game.ship })); } catch { /* private window */ }
   return 'This is your best voyage so far.';
 }
@@ -507,8 +503,8 @@ function sights() {
   for (const s of ship.sightings) {
     const lat = world.coastLat[s.vertex], lon = world.coastLon[s.vertex];
     if (!game.names[s.id] || !names.length) continue;
-    const near = names.map(([name, a, b, wide]) => [name, kmBetween(lat, lon, a, b), wide / 2]).sort((a, b) => a[1] - b[1]);
-    out.push(`${game.names[s.id]} is near ${(near.find(([, km, half]) => km < half + 150) ?? near[0])[0]}.`);
+    const [name, km] = names.map(([name, a, b]) => [name, kmBetween(lat, lon, a, b)]).reduce((a, b) => (b[1] < a[1] ? b : a));
+    out.push(`${game.names[s.id]} is ${km < 250 ? 'near' : `about ${Math.round(km / 100) * 100} km from`} ${name}.`);
   }
   for (const [name, year, a, b] of LANDERS) {
     const km = Math.min(...t.lat.map((lat, k) => kmBetween(lat, t.lon[k], a, b)));
@@ -581,10 +577,11 @@ function frame(nowMs) {
   }
   if (ship) {
     const [lat, lon] = sailing ? placeAt(time) : here(), on = look.uDoubt.value;
-    on.set(lat, lon, on.z + ((sailing ? doubt(time, lat) : doubt()) - on.z) * (still ? 1 : 1 - Math.exp(-dt * 5)), end.home ? 0 : 1);
+    on.set(lat, lon, on.z + ((sailing ? doubt(time) : doubt()) - on.z) * (still ? 1 : 1 - Math.exp(-dt * 5)), end.home ? 0 : 1);
   }
   const spot = ship && !sailing && !end.home ? project(...here()) : null;
-  stage.draw(dt, { time, still, live: true, clear: spot?.[2] ? [spot[0], spot[1], reach() + 34] : null, shown: (group) => (group === 'others' ? Number(end.others) : 1),
+  const covers = end.home ? [...$('controls').children].map((c) => c.getBoundingClientRect()) : [];
+  stage.draw(dt, { time, still, live: true, covers, clear: spot?.[2] ? [spot[0], spot[1], reach() + 34] : null, shown: (group) => (group === 'others' ? Number(end.others) : 1),
     want: { round: end.home ? 3 : 0, charted: end.home && end.show === 'charted' ? 1 : 0, truth: end.show === 'truth' ? 1 : 0, reveal: end.reveal ? 1 : 0 } });
   const chart = `${stage.eased.charted.toFixed(2)} ${stage.eased.truth.toFixed(2)}`;
   if (ship && end.home && chart !== fogAt) { fogAt = chart; clearFog(); }  // the land slides with the chart

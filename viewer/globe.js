@@ -170,9 +170,9 @@ export function createGlobe({ primes = [], place, surface }) {
   }
 
   const v3 = new THREE.Vector3(), view = new THREE.Vector3();
-  /** clear: [x, y, radius], a circle that labels are pushed out of. */
-  function placeLabels(width, height, clear) {
-    const taken = [];
+  /** clear: [x, y, radius], a circle that labels are pushed out of. covers: boxes on the screen that labels keep out from under. */
+  function placeLabels(width, height, clear, covers = []) {
+    const taken = covers.map((b) => [b.left, b.top, b.right, b.bottom]);
     view.copy(camera.position).normalize();
     const limb = 1 / camera.position.length();
     v3.set(0, 0, 0).project(camera);
@@ -242,7 +242,7 @@ export function createGlobe({ primes = [], place, surface }) {
   size();
 
   /** Move the eased values toward want, then draw if anything changed. shown maps an ink group to its opacity. */
-  function draw(dt, { want, time, shown, rooms, still, live, clear }) {
+  function draw(dt, { want, time, shown, rooms, still, live, clear, covers }) {
     for (const k of Object.keys(want)) {
       const gap = want[k] - eased[k];
       if (Math.abs(gap) > 0.0005) {
@@ -261,7 +261,7 @@ export function createGlobe({ primes = [], place, surface }) {
     if (rooms) globe.material.uniforms.uRooms.value.fromArray(rooms());
     for (const m of inks) m.material.uniforms.uShown.value = shown(m.userData.group);
     renderer.render(scene, camera);
-    placeLabels(innerWidth, innerHeight, clear);
+    placeLabels(innerWidth, innerHeight, clear, covers);
   }
 
   return { scene, camera, controls, eased, globe, project, ink, erase, believed, label, hit, onClick, draw, touch: () => { dirty = true; } };

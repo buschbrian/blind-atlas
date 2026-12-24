@@ -159,13 +159,14 @@ These are median east-west errors along the coast. Both runs use the same world 
   every ship sails at the same point in the moon's round. The ranking says when a player had that help, because the AI
   captains did not. It is strong help, though not exact: the tables stay within about one degree, except Ostrel's, which
   is about four degrees off by the last day.
-- The gold ring around the ship is how far east or west it could really be. Its size is fitted to simulated voyages and
-  holds about four times in five. A look at the home harbour or the moon shrinks it. It believes the chart room's moon
-  table, so at Ostrel, whose table is wrong, it is too small: there it held 38% of the time with the moon's help.
+- The gold ring around the ship is how far east or west it could really be. Its size is fitted to simulated voyages. Without
+  the moon it held 81 to 87% of the time over 200 voyages, less from some harbours (55% when following the shore from
+  Corrow). Only a look at the home harbour or the moon shrinks it. It believes the chart room's moon table, so at Ostrel,
+  whose table is wrong, it is too small: with the moon's help it held 26 to 52% of the time there.
 - At the end the player's own names are set beside real ones. `sim/names.py` writes `viewer/data/names.json` from the
-  public USGS list of names approved by the IAU: 336 places in the north, 60 km or wider. "Near" means the closest center
-  among places that reach to within 150 km. The six landing sites are typed in from public lists, which differ by up to
-  about 40 km, so distances to them are rounded up to 50 km.
+  public USGS list of names approved by the IAU: 336 places in the north, 60 km or wider. The game gives the place whose
+  center is closest, and the distance when that is 250 km or more. The six landing sites are typed in from public lists,
+  which differ by up to about 40 km, so distances to them are rounded up to 50 km.
 - "Dare a friend" copies a link with the start, the seed and the score. The friend gets the same shore, sky and luck.
   Nothing checks the score in the link.
 - The best score stays in the player's browser.

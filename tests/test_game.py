@@ -2,6 +2,7 @@
 import json
 import shutil
 import subprocess
+from itertools import pairwise
 
 import numpy as np
 import pytest
@@ -76,9 +77,14 @@ def test_the_browser_ship_sails_like_the_python_one(world, port, monkeypatch):
     assert np.abs(adjust([voyage], [], MOON)["x"] - js["corrections"]).max() < 0.05
 
 
-def test_a_start_somewhere_unknown_is_a_place_to_sail_from(world):
+@pytest.fixture(scope="module")
+def starts():
     out = subprocess.run(["node", str(ROOT / "tests" / "starts.mjs")], capture_output=True, text=True, check=True)
-    voyages = json.loads(out.stdout)
+    return json.loads(out.stdout)
+
+
+def test_a_start_somewhere_unknown_is_a_place_to_sail_from(world, starts):
+    voyages = starts
     assert len({tuple(v["start"]) for v in voyages}) == len(voyages)
     for v in voyages:
         assert v["start"] == v["again"]
@@ -89,6 +95,12 @@ def test_a_start_somewhere_unknown_is_a_place_to_sail_from(world):
     assert min(x["km"] for x in legs) > 60  # no ship is caught in a bay
     assert np.median([x["off"] for x in legs]) < 15  # the button names the way the ship sets out
     assert np.percentile([x["off"] for x in legs], 95) < 45
+
+
+def test_the_ring_grows_until_something_shows_the_place(starts):
+    rings = [r for v in starts for r in v["rings"]]
+    assert all(b["ring"] > a["ring"] for a, b in pairwise(rings) if b["k"])
+    assert 0.7 < np.mean([r["off"] < r["ring"] for r in rings]) < 0.97
 
 
 def test_the_famous_names_are_on_the_list():

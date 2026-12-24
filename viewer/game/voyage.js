@@ -297,6 +297,17 @@ export function forGlobe(voyage, corrections = [null, null, null]) {
   };
 }
 
+/** How far off the crew's east may be at an hour, in degrees, when something showed it to within sure.deg at sure.hour. It is
+ * right about four times in five: fitted to simulated voyages, 27 km a day at first and then slower. Each hour's drift counts
+ * at the latitude where it happened, so the doubt never shrinks by itself. */
+export function doubtAt(track, sure, hour) {
+  let drift = 0;
+  for (const [h, lat, , off] of track) {
+    if (h > sure.hour && h <= hour) drift += 560 / 21 / DAY * Math.exp((sure.hour - h) / DAY / 21) / (KM_PER_DEG * Math.cos((lat + off) * rad));
+  }
+  return Math.min(Math.hypot(sure.deg, drift), 180);
+}
+
 /** How much coast a voyage drew, and how much of it within 50 km, east or west, of the truth. eastError(k) is in degrees. */
 export function grade({ coast: c }, eastError) {
   const latest = new Map();  // a stretch seen twice counts once, as it was last drawn
