@@ -190,7 +190,7 @@ function say() {
   const state = sunHigh > -0.2 && !visible('sun') ? 'The Sun is behind the hills.' : sunHigh > -0.2 ? `The Sun is ${Math.max(up, 0)}° up${sunHigh > 3 ? ', so the sky is too bright for stars' : ''}.` : sunHigh > DARK ? `The Sun is ${Math.max(-up, 1)}° below level ground, and the stars are ${sunUp(lat, lon, when + 6e4) > sunHigh ? 'fading' : 'coming out'}.` : 'It is dark.';
   $('stand').textContent = `You are ${place.startsWith('near') || place.startsWith('Near') || place.startsWith('Inside') ? place[0].toLowerCase() + place.slice(1) : place.startsWith('The top') ? 'at the' + place.slice(3) : `at ${place}`}. ${state}`;
   $('up').textContent = out.length ? `Up now: ${out.map((name) => `${NAMES[name]}, ${whereabouts(seen[name])}`).join('; ')}.` : sunHigh > 0 ? '' : 'No bright planets or moons are in sight.';
-  if (document.activeElement !== $('date')) $('date').value = new Date(when).toISOString().slice(0, 10);
+  if (document.activeElement !== $('date')) $('date').value = new Date(when).toLocaleDateString('sv');  // year-month-day, by the same clock as the line below
   $('hour-label').replaceChildren(`${time(hour)} on Mars`, el('small', '', `${new Date(when).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })} on your clock`));
   const slid = Math.min(Math.max((when - noon) / HOUR_MS, 0), 24);
   $('hour').value = slid;
@@ -307,7 +307,7 @@ function night(from) {
   const ms = nextDark(lat, lon, from);
   if (ms === null || ms > LAST) { $('stand').textContent = 'There is no dark hour here before the end of 2049, where this page stops.'; announce(); return; }
   set(ms);
-  if (ms - from > 1.5 * SOL_MS) $('stand').textContent += ` The Sun did not set here until ${new Date(ms).toLocaleDateString('en-US', { dateStyle: 'long' })}, so the clock has moved on.`;
+  if (ms - from > 1.5 * SOL_MS) $('stand').textContent += ` It does not get dark here until ${new Date(ms).toLocaleDateString('en-US', { dateStyle: 'long' })}, so the clock has moved on.`;
   refresh();
 }
 $('tonight').addEventListener('click', () => {
@@ -316,8 +316,8 @@ $('tonight').addEventListener('click', () => {
   night(from);
 });
 $('run').addEventListener('click', () => { set(when, mode === 'run' ? 'set' : 'run'); });
-$('hour').addEventListener('input', () => { set(noon + Number($('hour').value) * HOUR_MS, 'set', true); refresh(); });
-$('date').addEventListener('change', () => { const ms = Date.parse(`${$('date').value}T00:00Z`); if (ms >= FIRST && ms <= LAST) night(ms); });
+$('hour').addEventListener('input', () => { set(noon + Number($('hour').value) * HOUR_MS, 'set', true); if (follow) moving = true; });
+$('date').addEventListener('change', () => { const ms = Date.parse(`${$('date').value}T00:00`); if (ms > FIRST - 864e5 && ms <= LAST) night(Math.max(ms, FIRST)); });
 $('photo').addEventListener('click', () => {
   stand(-4.59, 137.44);
   set(PHOTO);
@@ -459,7 +459,7 @@ const [a, b, moment] = location.hash.slice(1).split(','), given = [a, b].map(Num
 stand(...(there ? given : SPOTS[0].slice(1)));
 const linked = moment ? Date.parse(moment) : NaN;
 if (linked >= FIRST && linked <= LAST) set(linked);
-else { set(Date.now(), 'live'); if (sunHigh > DARK) { night(when); $('hello').textContent += ' It is day there now, so the clock starts at the next nightfall.'; } }
+else { set(Date.now(), 'live'); if (sunHigh > DARK) { night(when); $('hello').textContent += ' It is not dark there now, so the clock starts at the next nightfall.'; } }
 $('ready').hidden = false;
 $('controls').hidden = false;
 const first = visible('earth') ? seen.earth : { az: lat >= 0 ? 180 : 0, up: 25 };

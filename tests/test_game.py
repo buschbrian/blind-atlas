@@ -219,6 +219,7 @@ def test_the_sky_from_mars_agrees_with_nasa():
         assert p["up"] == pytest.approx(p["lat"], abs=0.35) and (abs(p["lat"]) == 90 or min(p["az"], 360 - p["az"]) < 1e-6)
     assert js["lit"] < 1e-4  # the bright side faces the Sun
     # Earth is an evening star or a morning star by its side of the Sun, whatever the hour at the spot
+    assert 19 < js["olympus"]["km"] < 22 and 0.1 < js["olympus"]["moves"] < 0.17, js["olympus"]
     assert js["evenings"] == [True, True, False]
     # asked for something, the page finds a dark moment with it clear of the land, or says that there is none
     assert all(s and s["clear"] and s["seen"] for s in js["looks"].values()), js["looks"]

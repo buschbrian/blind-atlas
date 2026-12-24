@@ -1,6 +1,7 @@
 // The sky from Mars next to NASA's own answers, for tests/test_game.py.
 import { readFileSync } from 'node:fs';
 import { clock, earthSeen, marsNow } from '../viewer/game/now.js';
+import { height } from '../viewer/game/place.js';
 import { aim, daysAt, dimmed, faintest, ground, nextDark, nextSight, pole, rises, skyline, star, sunUp, wanderers } from '../viewer/game/sky.js';
 import { loadWorld } from '../viewer/game/world.js';
 
@@ -39,6 +40,12 @@ const never = [seek(86, 5, day, 'phobos'), seek(86, 5, day, 'orion', orion), see
 // the highest a moon of Mars gets, just inside and just outside the latitude where it stops rising
 const best = (name, lat) => { let top = -90; for (let k = 0; k < 4000; k++) top = Math.max(top, wanderers(ground(lat, 0, photo + k * 9e5), photo + k * 9e5, moons)[name].up); return top; };
 const reach = [['phobos', 69], ['phobos', 71], ['deimos', 82.5], ['deimos', 85]].map(([name, lat]) => ({ rises: rises(moons[name], lat), up: best(name, lat) }));
+// the top of Olympus Mons is high enough to move Phobos
+const olympus = { km: height(world, 18.65, 226.2), moves: 0 };
+for (let k = 0; k < 300; k++) {
+  const t = photo + k * 6e5, [low, up] = [0, olympus.km].map((km) => wanderers(ground(18.65, 226.2, t, km), t, moons).phobos);
+  if (low.up > 0) olympus.moves = Math.max(olympus.moves, Math.hypot(...low.way.map((v, i) => v - up.way[i])) / rad);
+}
 const evenings = [Date.UTC(2014, 0, 31, 6), photo, Date.UTC(2014, 5, 1)].map((ms) => earthSeen(ms).evening);
-console.log(JSON.stringify({ worst, suns, poles, lit, looks, never, reach, evenings, photo: { sun: at.sun, earth: at.earth, moon: at.moon, sunset: sunUp(...gale, photo - 80 * 6e4) }, sharp: top(145), north: top(0), belts: ridge.length,
+console.log(JSON.stringify({ worst, suns, poles, lit, looks, never, olympus, reach, evenings, photo: { sun: at.sun, earth: at.earth, moon: at.moon, sunset: sunUp(...gale, photo - 80 * 6e4) }, sharp: top(145), north: top(0), belts: ridge.length,
   dusk: { hours: (dusk - day) / 36e5, up: sunUp(...gale, dusk), before: sunUp(...gale, dusk - 9e5) }, summer: { days: (summer - day) / 864e5, up: sunUp(86, 5, summer) }, shadow: [Date.UTC(2014, 1, 10), Date.UTC(2014, 7, 12)].map(inShadow) }));
