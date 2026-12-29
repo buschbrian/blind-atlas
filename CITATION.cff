@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this work, please credit it as below and link the repository."
+title: "The Blind Atlas"
+type: software
+authors:
+  - family-names: Busch
+    given-names: Brian
+abstract: "AI captains chart a flooded Mars without knowing where they are, with a browser game built on the same world."
+url: "https://buschbrian.github.io/blind-atlas/"
+repository-code: "https://github.com/buschbrian/blind-atlas"
+license: Apache-2.0
