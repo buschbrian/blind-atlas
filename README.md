@@ -51,3 +51,17 @@ the list of real place names again.
     uv run pytest -q          # the game tests also need node
 
 See [docs/design.md](docs/design.md) for how it works and what is real or invented.
+
+## Credit and licenses
+
+If you use this work, please credit it where people will see it:
+
+> Adapted from The Blind Atlas by Brian Busch, https://github.com/buschbrian/blind-atlas
+
+- **Code:** [Apache License 2.0](LICENSE). Keep the copyright lines, pass on the license and the credit in
+  [NOTICE](NOTICE), and mark the files you changed.
+- **Text, pictures and expedition records:** [CC BY 4.0](LICENSE-CC-BY-4.0.txt). Credit Brian Busch, link the source and
+  the license, and say what you changed.
+- **Parts made by other people:** see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). They keep their own terms.
+
+To cite it, use [CITATION.cff](CITATION.cff).
