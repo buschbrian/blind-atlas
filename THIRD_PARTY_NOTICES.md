@@ -1,6 +1,6 @@
 # Third-party notices
 
-These parts came from other people. Neither the Apache License in `LICENSE` nor the CC BY 4.0 license in
+The software, fonts and data below came from other people. Neither the Apache License in `LICENSE` nor the CC BY 4.0 license in
 `LICENSE-CC-BY-4.0.txt` covers them. If you reuse one, follow its own terms and credit the people who made it.
 [docs/design.md](docs/design.md) says how each source is used. This list was checked on December 29, 2026.
 
@@ -27,4 +27,4 @@ These parts came from other people. Neither the Apache License in `LICENSE` nor 
 
 The captains' reports and the chart rooms' rulings in `runs/`, and the parts of them in `viewer/data/`, were written by
 Claude models from prompts in this repository. AI coding agents helped write the code. Material made only by an AI tool may have no
-copyright in the United States, so the licenses here cover it only as far as Brian Busch holds rights in it.
+copyright in the United States, so the licenses here still apply to it, but only as far as Brian Busch holds rights in it.
